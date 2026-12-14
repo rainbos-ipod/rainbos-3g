@@ -10,8 +10,8 @@ instruction the ARM7TDMI cannot run, and writes `rainbos-core.json`: the linked 
 which the installer checks before writing. With --stock, the build also checks those instructions against the
 stock binary itself.
 
-The About screen's Version row reads "RainbOS 3G <version>" in place of Apple's 2.3. rainbos-tools' release.py
-passes the release's version with --version; a developer build without it reads "RainbOS 3G dev". The version is
+The About screen's Version row reads "RainbOS <version>" in place of Apple's 2.3, as on every model. rainbos-tools'
+release.py passes the release's version with --version; a developer build without it reads "RainbOS dev". The version is
 part of the core, so cores built with different versions differ.
 
 The 4G core's fixes of Apple's bugs, its EQ work, lists, audio stages, unmount notice and Options are not in the
@@ -130,7 +130,7 @@ def main():
         "description": "Safe start on Menu and Select, heap report in RainbOS\\heap.txt, the extension loader, which "
                        "loads RainbOS\\ext\\*.rbx and logs to RainbOS\\load.txt, extension strings and menu items, "
                        "the crash screen, and About's Version row reading "
-                       f"\"RainbOS 3G {a.version}\" (ticket 0247).",
+                       f"\"RainbOS {a.version}\" (ticket 0247).",
         "stock_sha256": STOCK_SHA256,
         "writes": writes,
     }

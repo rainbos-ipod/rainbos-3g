@@ -284,7 +284,8 @@ class CrashInEmulator(unittest.TestCase):
         rec = parse(self.records["undef"]["fast"])
         report = self.cat("undef-next", "RainbOS/crash.txt")
         self.assertIsNotNone(report)
-        self.assertTrue(report.startswith("RainbOS 3G crash report, format 1\nfirmware: RainbOS 3G dev, core sum 0x"))
+        self.assertRegex(report, r"^RainbOS 3G crash report, format 1\n"
+                                 r"firmware: RainbOS dev, core sum 0x[0-9a-f]{8}, RetailOS 2\.3\n")
         self.assertIn(f"fault: undefined instruction at {rec['r'][15]:#010x} on the CPU", report)
         self.assertIn("extension: crash-test.rbx, ", report)
         self.assertIn("found by the faulting address", report)

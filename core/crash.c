@@ -493,9 +493,9 @@ static const char *const REG_NAMES[16] = {"r0", "r1", "r2", "r3", "r4", "r5", "r
 static u32 report(const struct record *r, const char *where)
 {
     char *p = text;
-    p = text_to(p, "RainbOS 3G crash report, format 1\nfirmware: RainbOS 3G " RAINBOS_VERSION ", core sum ");
+    p = text_to(p, "RainbOS 3G crash report, format 1\nfirmware: RainbOS " RAINBOS_VERSION ", core sum ");
     p = hex_to(p, r->core_sum);
-    p = text_to(p, ", RetailOS 3.1.1\nfault: ");
+    p = text_to(p, ", RetailOS 2.3\nfault: ");
     p = text_to(p, kind_name(r->kind));
     p = text_to(p, " at ");
     p = hex_to(p, r->r[15]);

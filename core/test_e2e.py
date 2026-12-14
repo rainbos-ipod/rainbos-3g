@@ -7,12 +7,12 @@ Builds the core twice, once as a developer build and once with a release's versi
 firmware areas with core/area.py, and boots them in rainbow-emu --model 3g on 20-track testlib disks that hold
 RainbOS/hello.txt. The runs:
 
-- plain: no extensions. About reads "RainbOS 3G dev"; heap.txt and load.txt are written.
+- plain: no extensions. About reads "RainbOS dev"; heap.txt and load.txt are written.
 - ext: hello and copies the loader must refuse: a second hello, one marked API major 2, one marked with a newer
   minor, one cut short, and one expecting another instruction at its site. About reads Hello.
-- held: Menu and Select held from reset on the ext disk: safe start loads nothing and About reads "RainbOS 3G safe".
+- held: Menu and Select held from reset on the ext disk: safe start loads nothing and About reads "RainbOS safe".
 - music: hello alone; Music ends with Hello, and choosing it runs hello's function through the core's global lookup.
-- release: a core built with --version 0.1; About reads "RainbOS 3G 0.1".
+- release: a core built with --version 0.1; About reads "RainbOS 0.1".
 - stock: Apple's firmware; About reads 2.3.
 - firewire: the plain disk on FireWire power, where the core writes nothing.
 
@@ -71,15 +71,15 @@ FIRST_HOOK_EXPECT_AT = HEADER + 28
 API = "{}\\.{}".format(*api_version(SDK))
 HELLO_VERSION = re.escape(json.loads((HELLO / "extension.json").read_text())["version"])
 # About's Version row, rows 93 to 107 of the screen left of the scroll bar: the SHA-256 of the pixels, each recorded
-# from a run whose screenshot was checked by eye. 2.3's row is narrower than 3.1.1's, so "RainbOS 3G" and a version
-# cut Apple's label to "Ver..."; stock reads "Version 2.3" and hello "Version Hello".
+# from a run whose screenshot was checked by eye. Every row keeps Apple's label "Version" whole: stock reads 2.3, the
+# core "RainbOS dev", "RainbOS 0.1" or "RainbOS safe", and hello "Hello".
 VERSION_ROWS = range(93, 108)
 VERSION_COLUMNS = 150
 VERSION_ROW = {
     "stock": "b57c0378599b7c9ca1c4e65a0136563c8ffce7821c4597b4bb5aa960446f8dad",    # Version 2.3
-    "plain": "be2d25df78b9a98c232e598e3d02b450129f020fb84039e5295970e654a660e0",    # Ver... RainbOS 3G dev
-    "release": "dc386fed3a3eec528ffd2bde62086bed6dcd04f25a06d4b3c3b82be3fa1fe4ce",  # Ver... RainbOS 3G 0.1
-    "held": "58d2c9f3f759551129a585cfcaf97c5c1999cf1292300a3b79cffe6f63d6e4a7",     # Ve... RainbOS 3G safe
+    "plain": "b6bba6f913c5c0191f4669d2a98cc7ff1b96c81575d0301298e69dcbb2d18bef",    # Version RainbOS dev
+    "release": "d14db4663be840649913801a6d7089da83b3ebf8f14a22c6e0cc2f9e222b31ff",  # Version RainbOS 0.1
+    "held": "1b6c7134229ed2c6223220a5c54a504107f3e7582ed3e7234a6a52d05d33b300",     # Version RainbOS safe
     "ext": "836ef77a5981e00afed41b9234a1e3182b66a97c38cc254e7aeaefa3ec513dc8",      # Version Hello
 }
 RELEASE_VERSION = "0.1"
@@ -267,7 +267,7 @@ class CoreInEmulator(unittest.TestCase):
         self.assertIn("hello: Hello chosen", load)
         self.assertEqual(screen_rows((WORK / "music/music-end.png").read_bytes()), MUSIC_END_SCREEN)
 
-    def test_the_about_screen_shows_rainbos_3g_and_the_cores_version(self):
+    def test_the_about_screen_shows_rainbos_and_the_cores_version(self):
         self.assertEqual(self.about("stock"), VERSION_ROW["stock"])
         self.assertEqual(self.about("plain"), VERSION_ROW["plain"])
         self.assertEqual(self.about("release"), VERSION_ROW["release"])

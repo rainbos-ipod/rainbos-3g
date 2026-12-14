@@ -436,8 +436,9 @@ player. What the runs showed, marked E for seen in the emulator, which models th
   boot, the menus, playback of a tone library and a pause with stock 2.3 (E, with the chip version string the
   emulator assumes, "PP5002D "), so the core keeps the 4G's `0x40015200`.
 - **About.** 2.3's Version row is narrower than 3.1.1's: `RainbOS 3G dev`, `RainbOS 3G 0.1` and `RainbOS 3G safe` cut
-  the label to "Ver..."; `RainbOS 3G`, `RainbOS 0.1` and `RainbOS 0.10` leave it whole (E). The label, 'Str ' -0xd9,
-  is not looked up through `0x80890` while About draws (E), so the core can't rename it there.
+  the label to "Ver..."; `RainbOS dev`, `RainbOS 0.1`, `RainbOS 0.10`, `RainbOS safe` and `RainbOS 3G` leave it whole
+  (E). The product owner ruled that About reads `RainbOS <version>` on every model, never the model's name. The
+  label, 'Str ' -0xd9, is not looked up through `0x80890` while About draws (E).
 - **Directory names.** 2.3's `readdir` gives a FAT volume's 8.3 names in capitals, `HELLO.RBX` (E).
 - **Unmapped read.** About 14 s after reset, after the disk spins down, 2.3 reads one unmapped address from
   `osos+0xba0`, as ticket 0246 found on stock (`0xa841e5fc` there); with the core the address is `0xa876ab84` (E).

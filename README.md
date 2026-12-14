@@ -15,7 +15,7 @@ mono, is the project's first model; its repository is
   Play, the 4G's combination, resets a 3G.
 - **Extensions.** It loads `.rbx` files from `RainbOS\ext\` on the iPod's disk and logs what it loaded to
   `RainbOS\load.txt`. Extensions use API 1.1: strings, menu items and functions a menu item calls.
-- **About.** Settings > About's Version row reads "RainbOS 3G" and the version, such as `RainbOS 3G 0.1`.
+- **About.** Settings > About's Version row reads RainbOS and the version, such as `RainbOS 0.1`, as on every model.
 - **Crash screen.** If an extension crashes the iPod, the core says which, restarts at a button press, and leaves
   that extension out until its file changes; the report is `RainbOS\crash.txt`.
 - **Heap report.** `RainbOS\heap.txt`, for developers.
@@ -71,7 +71,7 @@ rainbos-tools' testlib (`cargo build --release` in its `testlib/`), and write un
 A tag `vX.Y.Z` pushed to GitHub runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which fetches
 Apple's firmware from a private location named by a repository secret, builds the core with rainbos-tools'
 `release.py --model ipod-3g --core-only`, and attaches `rainbos-3g-manifest.json` and the core's patch to a draft
-GitHub Release. The manifest's target is `ipod-3g` and About shows "RainbOS 3G X.Y". To build one on a Mac:
+GitHub Release. The manifest's target is `ipod-3g` and About shows "RainbOS X.Y". To build one on a Mac:
 
 ```sh
 python3 ../rainbos-tools/release.py --model ipod-3g --firmware . --tag v0.1.0 --stock $S --core-only \

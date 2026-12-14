@@ -1229,13 +1229,12 @@ void core_boot(u32 driver)
 #endif
 
 /* Called from hook_about_version with Apple's version, "2.3", formatted in its buffer of 100 bytes; replaces it
- * with "RainbOS 3G <version>", or "RainbOS 3G safe" after a safe start. 2.3's row is narrower than 3.1.1's: any of
- * these cuts Apple's label to "Ver...", where "RainbOS 0.10" or "RainbOS 3G" alone would leave it whole. The row's
- * label is not looked up through the resource lookup the core hooks, so it can't name RainbOS 3G instead. */
+ * with "RainbOS <version>", or "RainbOS safe" after a safe start, as on every model. 2.3's row is narrower than
+ * 3.1.1's, but "RainbOS 0.10" still leaves Apple's label "Version" whole. */
 void core_about_version(char *text)
 {
-    static const char version[] = "RainbOS 3G " RAINBOS_VERSION;
-    static const char safe[] = "RainbOS 3G safe";
+    static const char version[] = "RainbOS " RAINBOS_VERSION;
+    static const char safe[] = "RainbOS safe";
     init();
     const char *row = state.safe_boot ? safe : version;
     u32 i = 0;

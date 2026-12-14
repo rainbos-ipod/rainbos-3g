@@ -22,11 +22,9 @@ what rainbow-emu showed about them is in that note's "Checked in rainbow-emu" se
   not-found exit, `0xa1288`, answers the global IDs extensions register, from `0x1000`, with a function object from
   Apple's constructor `0x129f70`, so a menu item can call an extension.
 - **About.** The core hooks `0x81a80`, where About has formatted Apple's version as a C string, and makes the Version
-  row read `RainbOS 3G <version>`: `RainbOS 3G 0.1` from a release, `RainbOS 3G dev` from a developer build, and
-  `RainbOS 3G safe` after a safe start. 2.3's row is narrower than 3.1.1's, so each of these cuts Apple's label to
-  "Ver..."; `RainbOS 3G` alone or `RainbOS 0.10` leave it whole. The label is not looked up through the resource
-  lookup the core hooks, so the core can't rename it. Whether to keep the model's name or the whole label is for the
-  product owner.
+  row read `RainbOS <version>`, as on every model: `RainbOS 0.1` from a release, `RainbOS dev` from a developer
+  build, and `RainbOS safe` after a safe start. 2.3's row is narrower than 3.1.1's, but these leave Apple's label
+  "Version" whole, as `RainbOS 0.10` does; the rows match the 4G's pixel for pixel.
 - **Crash screen.** Apple's undefined-instruction, prefetch-abort and data-abort vectors, `0x4`, `0xc` and `0x10`,
   go to the core on both cores, as on the 4G. The screen draws on the same HD66753 through the PP5002's LCD bridge at
   `0xc0001000`, turns the backlight on with bit 1 of the bridge's control word, waits for a button on GPIO A and

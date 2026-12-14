@@ -2,7 +2,8 @@
 
 The core is the part of RainbOS written into Apple's firmware image, RetailOS 2.3 for the iPod 3G. It is the RainbOS
 4G core's design on a PP5002: it checks for safe start, loads extensions and gives them API 1.1, answers Apple's
-lookups for extension strings and menu items, writes a heap report, shows About's version, and shows a crash screen.
+lookups for extension strings and menu items, writes a heap report, shows About's version, fixes two shuffle bugs,
+plays WAV tracks to their end, opens audiobooks with a version 1 `mdhd`, and shows a crash screen.
 Every Apple address it uses is in [3g-core-address-map.md](../docs/research/3g-core-address-map.md) (ticket 0179);
 what rainbow-emu showed about them is in that note's "Checked in rainbow-emu" section.
 
@@ -37,8 +38,28 @@ what rainbow-emu showed about them is in that note's "Checked in rainbow-emu" se
   device object is not found either. The core writes nothing on FireWire power (GPIO C4 low) and, during playback,
   waits for the music to stop (I2S enable, `0xc0002500` bit 0), since the PP5002's disk power bit is not known.
 
-The 4G core's fixes of Apple's bugs (ticket 0248 ports them), its EQ work, lists, audio stages, unmount notice and
-Options are not here yet. API 1.1 is the 4G's API 1.1: `log`, `register_function`, `patch_word`, `register_string` and
+- **Shuffle fixes.** The 4G's two, at 2.3's places, in `SHUFFLE_FIXES` in `build.py` (ticket 0248). 2.3 has no
+  random index function: each of its four shuffles seeds a Park-Miller state once a boot from `0xa06cc`, a read of
+  `0xcf005020`, and calls the generator `0xc31b4`. Bug 2: a seed of 0, `0x7fffffff` or `0x80000001` stops the
+  generator, and every index is then one past the end; the four seeding calls (`0x54470`, `0x5458c`, `0x54654`,
+  `0xe1328`) now go to `shuffle_seed` in `hooks.S`, which makes the seed 1 to `0x40000000`. rainbow-emu reads
+  `0xcf005020` as 0, so in the emulator stock 2.3's Shuffle Songs never shuffles; what the word counts on a real
+  PP5002 is not known. Bug 3: the album shuffle's inner loop, `0x54568` to `0x545d0`, swaps each song with one
+  picked from the start of the whole list instead of from its album, so in the hidden mode that also shuffles each
+  album's songs (settings + 0x93, which Settings cannot reach and Album Mix can) songs move between albums. Twelve
+  words from `0x54580` drop a redundant reload, move up one word and add the album's start.
+- **WAV fix.** The WAV decoder `0x598c8` computes the bytes left as the data's end minus the position plus one slot,
+  so every WAV track loses its last slot, 1,152 frames. `WAV_FIXES` turns the add at `0x59908` into `mov r0, r0`, as
+  on the 4G.
+- **Version 1 `mdhd`.** The MP4 parser's `mdhd` case refuses any version but 0, so a book past 2^32 samples does not
+  open and 2.3 goes back to the main menu. `AUDIOBOOK_FIXES` sends the branch at `0x12e5c8` to `ab_mdhd_version` in
+  `hooks.S`, the 4G's routine at 2.3's addresses, which reads version 1.
+
+Each fix's write carries the SHA-256 of the stock bytes it replaces. The 4G's other audiobook fixes are not here:
+2.3 has the chapter-time division and the 127-chapter caps in its code, but shows no chapters of an MP4 book, so
+nothing they change can be seen; the AAC seek's conversions and the cached read's end-of-file path were not found
+([3g-core-address-map.md](../docs/research/3g-core-address-map.md), "The core's fixes on 2.3"). The 4G core's EQ
+work, lists, audio stages, unmount notice and Options are not here yet. API 1.1 is the 4G's API 1.1: `log`, `register_function`, `patch_word`, `register_string` and
 `add_menu_item`.
 
 ## What the PP5002 changes
@@ -66,13 +87,15 @@ python3 core/area.py --stock $S --patch build/core/rainbos-core.json --out build
 python3 ../rainbos-tools/build_ext.py --model ipod-3g --firmware . --stock $S extensions/hello
 python3 core/test_e2e.py
 python3 core/test_crash.py
+python3 core/test_fixes.py
 ```
 
 `build.py` compiles `core.c`, `crash.c`, `hooks.S` and `crash.S` with the flags and the ARMv4T check in
 rainbos-tools' `toolchain.py`, links them with `ld.lld` at `0x346370`, right after Apple's image, against
 `sdk/apple.ld`, and writes `build/core/rainbos-core.json`, a patch for the installer's `build` command. Each hook
-write carries the SHA-256 of the stock instruction it replaces, so the patch holds no Apple bytes. The core is
-29,056 bytes, and with its `.bss` and `.noinit` it reaches `0x35bf10`, below Apple's statics at `0x360000`.
+write carries the SHA-256 of the stock instruction it replaces, and each fix the SHA-256 of the stock bytes it
+rewrites, so the patch holds no Apple bytes. The core is 29,224 bytes, and with its `.bss` and `.noinit` it reaches
+`0x35bfb8`, below Apple's statics at `0x360000`.
 
 `area.py` builds a firmware area from Apple's file and patches, as the installer's `build` does for the 4G mono. The
 installer has no 3G model entry yet and its firmware-format crate reads only format version 3 (ticket 0187), so the
@@ -85,5 +108,16 @@ five copies the loader must refuse, with Menu and Select held from reset, with h
 with a release's version, with stock firmware, and on FireWire power. It checks the logs and About's Version row
 against hashes recorded from screenshots checked by eye. `test_crash.py` crashes the player four ways with
 [`research/crash-test`](../research/crash-test/), reads the screen and the records, restarts, and boots the next
-start with the record put back over GDB. Both need Apple's firmware, which is not in this repository, rainbow-emu
-and testlib; `paths.py` finds them.
+start with the record put back over GDB. All three suites need Apple's firmware, which is not in this repository,
+rainbow-emu and testlib; `paths.py` finds them.
+
+`test_fixes.py` shows each fix failing on stock 2.3 and working with the core, in 9 emulator runs at once, in
+about 80 s. Shuffle Songs on 40 songs with the seed forced to 0 plays every album whole on stock and shuffles with
+the core (Bug 2). Shuffle set to Albums with the hidden mode on moves songs between albums on stock and keeps every
+album whole, its songs shuffled, with the core (Bug 3). Both read the play order off Now Playing: paused, Next steps
+through the list, and each screen's title and album rows are compared by hash. Three 1-second WAV tones recorded at
+the I2S output lose 1,152 frames each on stock and play whole, sample for sample, with the core. The 4 h book with a
+version 1 `mdhd` sends stock back to the main menu and plays with the core, whose Now Playing shows its 4 h length,
+read glyph by glyph. Two test patches, applied to stock and to the core alike, switch on what 2.3's menus cannot
+reach: one fixes the value `0xa06cc` returns, and one makes the start of a shuffled play list read the Albums byte
+where it reads the hidden mode's, as Album Mix would.

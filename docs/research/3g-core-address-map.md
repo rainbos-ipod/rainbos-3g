@@ -291,7 +291,7 @@ Addresses are `osos` image offsets. "3.1.1" is the address the core or SDK uses 
 | `apple_list_resolve_order` | `0x9afbc` | `0xa96ec` | V | structure, 2 aligned callers |  |
 | `apple_list_valid` | `0xaa4f4` | `0xba364` | V | structure, 10 aligned callers |  |
 | `apple_list_free_cache` | `0x53a4c` | `0x5eb7c` | V | structure (ratio 1.0) |  |
-| `site_marquee_stepped` | `0xc4370` | `0xcf59c` | I | structure (ratio 0.35) | `mov r0, r6` before the invalidate 0x10601c |
+| `site_marquee_stepped` | `0xc4370` | `0xd31a0` | V | structure | corrected by ticket 0249: 0xcf59c is not the step. 2.3's step is the virtual method 0xd3190 (vtable + 0xe8, called from the timer handler at 0x8c208): offset -= step, and at -(width + gap) offset 0 and the pause byte; then a `b` to the invalidate 0x9d680. No pause partway. After the step, `ldr r2, [r0, #0xf0]` at 0xd31a0 has the view in r0 and the offset in r1; no frame on the stack |
 | `site_marquee_pause` | `0xd2ad4` | `0xe393c` | V | structure | 2.3's pause timer 0xe38e8 has no 3/10 rule: it sets the timer to the start pause at + 0xe0 (`ldr r1, [r4, #0xe0]`) directly; view fields sit 4 bytes lower than 3.1.1's (+ 0xec width, + 0x120 pause byte) |
 | `apple_chapter_count` | `0x3d67c` | absent | I | importer switch | absent, inferred: 2.3's importer handles mhod kinds 0 to 12 (V), so it never builds a database chapter object (kind 17); no function was matched |
 | `apple_chapter_start` | `0x3d638` | absent | I | importer switch | absent, inferred: 2.3's importer handles mhod kinds 0 to 12 (V), so it never builds a database chapter object (kind 17); no function was matched |
@@ -470,3 +470,32 @@ Ticket 0226 left two of the PP5020's register addresses in extensions, which are
 | `0x60005010` | the microsecond timer | Album Art (`album_art.h`) | `0xcf001110` (R, 2.3 loads it) |
 
 An extension that lists the 3G needs these from its firmware's `sdk/` or a model-specific file (0181, decision 5).
+
+## Extensions on the 3G
+
+Ticket 0249 ported Hold Menu, Long Names and Up Next, read from 2.3's image and checked in rainbow-emu `--model 3g`
+(E). Script IDs come from parsing 2.3's `TCmd` `0x2380` (581 functions, IDs `0x4a` to `0x8dd`, globals to `0x927`)
+and aligning its functions with 3.1.1's by opcode sequence (536 pairs); a pair's code is the same apart from its IDs.
+
+- **Hold Menu (V, E).** Start-up script `0x6e9` (3.1.1's 1928) binds `(2, 0x6e)`, Menu's hold, to script `0x78f`
+  (3.1.1's 2120), whose code is `G[0x8ea].member[0xcb](arg0)`, return true, at `0x196e5a`; its header is at
+  `0x196e50`, so the four words the extension checks and rewrites start at `0x196e58`. Script `0x6a4` (1855) goes home
+  through member `0x7f` (3.1.1 `0x80`) and `0x6ac` (1862), whose member `0x7b` (3.1.1 `0x7c`) unwinds through
+  `0xbac80`, the same code as 3.1.1's `0xaad88` with the pop at vtable + `0x180` (3.1.1 + `0x190`). `0x6b2` is 1868.
+  `0x730` (3.1.1's 2007) binds the hold again after a status screen. All in `sdk/apple.ld`. Holding Menu in
+  Music, Now Playing and Settings goes home as pressing Menu does, through `0xbac80` (E).
+- **Long Names (not ported).** 2.3's list loader `0x34a90` (3.1.1 `0x2f458`) builds only the list's first template,
+  at + `0x90`; it has no second, highlighted-row template at + `0x94`, and no list View in 2.3 has two (V). The
+  renderer `0x664dc` draws every row with the one template. A Long Names built with 2.3's label IDs (`0x335f` Songs,
+  `0x3362` Albums, `0x3363` Composers, `0x3364` Artists, `0x3365` Genres, `0x3366` Playlists, `0x3367` an album's
+  songs; no `0x330f`) and a trial core with alloc and replace_resource loaded and logged all seven lists replaced,
+  but no row scrolled, and replacing the row template itself with the scrolling label did not either (E). The
+  scrolling view class `0x3180` is there (Now Playing `0x25ee`), with fields 4 bytes lower than 3.1.1's: + `0xdc` the
+  step interval, + `0xe0` the start pause, + `0xe4` the step, + `0xe8` the offset, + `0xec` the text width, + `0xf0`
+  width and gap, + `0xf4` the gap, + `0x120` the pause byte; its timer `0xe38e8` and step `0xd3190` are above. Long
+  Names on 2.3 needs a new design: the highlighted row drawn with a scrolling view by a hook in the renderer.
+- **Up Next (not ported).** It needs API 1.3's lists and 1.8's Options from the core, which the 3G's core does not
+  have (list.c's 3.1.1 screen IDs, the browse object's row method, the button word and the view kinds are not
+  mapped for 2.3), and Apple's append, which is not found (candidate `0x506ec`, I). The audiobooks action global is
+  `0x764` and the hold-Select add `0xc0a60` (V).
+

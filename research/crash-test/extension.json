@@ -1,0 +1,9 @@
+{
+  "name": "crash-test",
+  "version": "1.0",
+  "models": ["ipod-3g"],
+  "sources": ["crash_test.c"],
+  "hooks": [
+    {"site": "event", "handler": "on_event"}
+  ]
+}

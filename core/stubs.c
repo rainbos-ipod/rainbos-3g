@@ -1,6 +1,6 @@
 /* The API entries after 1.1 that the 3G's core does not have yet. Each is weak and fails as its entry does when the
  * core's table is full, or does nothing; the file that gives an entry for real overrides its stub. RAINBOS_API_MINOR
- * in sdk/rainbos.h counts only the entries that are real. */
+ * in sdk/rainbos.h says which entries are real, and which below it are not yet (settings.c gives 1.2, audio.c 1.6). */
 
 #include "rainbos.h"
 

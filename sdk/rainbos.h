@@ -4,7 +4,12 @@
  * The API's versions are the same on every model: 1.1 here is what 1.1 is on the 4G mono. The struct below holds
  * every entry up to 1.8 in the 4G's order, so that the 3G's core can grow them one by one; RAINBOS_API_MINOR says
  * which it provides. An entry above it is a stub in core/stubs.c that fails, so an extension that needs it
- * is not built or offered for the 3G until the core has it. */
+ * is not built or offered for the 3G until the core has it.
+ *
+ * The 3G's core gives 1.2's Settings items and 1.6's audio stages (ticket 0250) before 1.3's lists, 1.4's heap and
+ * 1.5's resources, which are still the stubs, so 1.6 here does not hold every entry below it: an extension that
+ * lists the 3G must not call open_list, redraw_row, close_list, alloc, free or replace_resource until they are
+ * real. Each one that lists the 3G passes its 3G suite, which would show a failing stub. */
 
 #ifndef RAINBOS_H
 #define RAINBOS_H

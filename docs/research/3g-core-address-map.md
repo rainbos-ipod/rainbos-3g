@@ -499,3 +499,6 @@ and aligning its functions with 3.1.1's by opcode sequence (536 pairs); a pair's
   mapped for 2.3), and Apple's append, which is not found (candidate `0x506ec`, I). The audiobooks action global is
   `0x764` and the hold-Select add `0xc0a60` (V).
 
+- **Mono Audio and Crossfeed (ticket 0250).** Ported on the core's new Settings items and audio stages; the DSP
+  chain runs on the COP, and 2.3 plays at 24 MHz. Volume Limit and Custom EQ wait for API 1.3's lists, and Gapless
+  for its sites. [3g-audio-path.md](3g-audio-path.md) has the measurements and what each needs.

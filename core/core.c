@@ -585,9 +585,24 @@ static int api_add_menu_item(unsigned menu, u32 after, u32 action, unsigned labe
     return add_item(menu, after, action, label);
 }
 
+/* The entries after 1.1, each in a file of its own; core/stubs.c gives a weak stub for each that fails. */
+unsigned api_register_value(rainbos_value value);
+int api_add_setting(unsigned after, u32 action, unsigned label, unsigned value);
+int list_open(const struct rainbos_list *list);
+void list_redraw(unsigned row);
+void list_close(void);
+void *api_alloc(u32 bytes);
+void api_free(void *block);
+int api_replace_resource(u32 type, int id, const void *stock, const void *data);
+int core_add_audio(unsigned order, rainbos_audio stage);
+int api_on_unmount(void (*fn)(void));
+int api_add_option(unsigned order, const struct rainbos_option *option);
+
 static const struct rainbos_api api = {
     RAINBOS_API_MAJOR, RAINBOS_API_MINOR, api_log, api_register_function, api_patch_word,
-    api_register_string, api_add_menu_item,
+    api_register_string, api_add_menu_item, api_register_value, api_add_setting,
+    list_open, list_redraw, list_close, api_alloc, api_free, api_replace_resource, core_add_audio,
+    api_on_unmount, api_add_option,
 };
 
 /* Formats v at p, for log lines written outside the boot task, which must not share `line`. */

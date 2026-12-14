@@ -142,3 +142,76 @@ ext_trampoline_return:
 ext_trampoline_handler:
     .word   0                       @ the handler
 ext_trampoline_end:
+
+@ --- Shuffle fixes (ticket 0248) ---
+@ 2.3 has no random index function: each of its four shuffles seeds a Park-Miller state once a boot from the seed
+@ 0xa06cc, a read of the word at 0xcf005020, and calls the generator 0xc31b4 (docs/research/3g-core-address-map.md).
+@ A seed of 0, 0x7fffffff or 0x80000001 stops the generator at 0x7fffffff, and every index is then n, one past the
+@ end (Bug 2). build.py's SHUFFLE_FIXES point the four seeding calls here, which makes the seed 1 to 0x40000000.
+@ Changes r0 only, as 0xa06cc does. 0xa06cc's other two callers keep the timer's value.
+    .section .text.hooks, "ax"
+    .global shuffle_seed
+shuffle_seed:
+    str     lr, [sp, #-4]!
+    adr     lr, 1f
+    ldr     pc, =0xa06cc            @ Apple's seed
+1:  bic     r0, r0, #0xc0000000
+    add     r0, r0, #1
+    ldr     pc, [sp], #4
+    .ltorg
+@ --- end of shuffle fixes ---
+
+@ --- Long audiobook fix (ticket 0248, the 4G's ticket 0071) ---
+@ The routine build.py's AUDIOBOOK_FIXES branches to from Apple's code, as on the 4G mono, at 2.3's addresses. It
+@ stays in .text.hooks, which the link keeps with hook_boot, because nothing in the link refers to it. It reaches
+@ Apple's code through absolute addresses, which the core's link does not relocate. 2.3's MP4 parser is 3.1.1's
+@ instruction for instruction, with other addresses.
+    .section .text.hooks, "ax"
+
+@ The MP4 parser's mdhd case, 0x12e5c0, has read the box's first 0x18 bytes into r5 and found a version other than
+@ 0 in r0, which stock refuses. For version 1 this reads the last 12 bytes, stores the timescale, at r5 + 0x14 in
+@ version 1, at track + 0x40 and the 64-bit duration, saturated to 32 bits, at track + 0x44, counts the box's 0x24
+@ bytes in r9 and goes on where the version 0 path does. Registers as the parser holds them: r7 the track, r8 the
+@ file and sp its frame, so the extra bytes go below sp.
+    .global ab_mdhd_version
+ab_mdhd_version:
+    cmp     r0, #1
+    ldrne   pc, =0x12e634           @ any other version: stock's refusal, -4
+    sub     sp, sp, #12
+    mov     r0, r8
+    mov     r1, sp
+    mov     r2, #12
+    adr     lr, 1f
+    ldr     pc, =0x1314f8           @ the parser's read: (file, buffer, bytes) -> bytes read
+1:  cmp     r0, #12
+    addne   sp, sp, #12
+    mvnne   r0, #0
+    ldrne   pc, =0x12e638           @ a short read fails the parse, as a short box header does
+    add     r0, r5, #0x14
+    bl      ab_be32
+    str     r0, [r7, #0x40]
+    mov     r0, sp
+    bl      ab_be32
+    mov     r3, r0                  @ the duration's high word
+    add     r0, sp, #4
+    bl      ab_be32
+    cmp     r3, #0
+    mvnne   r0, #0
+    str     r0, [r7, #0x44]
+    add     sp, sp, #12
+    add     r9, r9, #0x24
+    ldr     pc, =0x12e69c           @ the parser's loop, after the version 0 path
+    .ltorg
+
+@ r0 points at a big-endian word; returns it. Changes r1 and r2 only.
+ab_be32:
+    ldrb    r1, [r0]
+    ldrb    r2, [r0, #1]
+    orr     r1, r2, r1, lsl #8
+    ldrb    r2, [r0, #2]
+    orr     r1, r2, r1, lsl #8
+    ldrb    r2, [r0, #3]
+    orr     r0, r2, r1, lsl #8
+    mov     pc, lr
+
+@ --- end of long audiobook fix ---

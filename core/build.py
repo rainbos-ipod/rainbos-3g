@@ -7,15 +7,16 @@ Compiles core.c, crash.c, hooks.S and crash.S for the ARM7TDMI in ARM state with
 0x346370, right after RetailOS 2.3's image, with ld.lld against the symbol file sdk/apple.ld, refuses any
 instruction the ARM7TDMI cannot run, and writes `rainbos-core.json`: the linked core appended to osos, and a `bl` or
 `b` into it at each hook site. Each hook site's write carries the SHA-256 of the stock instruction it replaces,
-which the installer checks before writing. With --stock, the build also checks those instructions against the
-stock binary itself.
+which the installer checks before writing. It also rewrites Apple's code in place for two shuffle bugs, the WAV
+decoder's early stop and the refusal of a version 1 mdhd, each write carrying the SHA-256 of the stock bytes it
+replaces. With --stock, the build also checks those instructions against the stock binary itself.
 
 The About screen's Version row reads "RainbOS <version>" in place of Apple's 2.3, as on every model. rainbos-tools'
 release.py passes the release's version with --version; a developer build without it reads "RainbOS dev". The version is
 part of the core, so cores built with different versions differ.
 
-The 4G core's fixes of Apple's bugs, its EQ work, lists, audio stages, unmount notice and Options are not in the
-3G's core yet: ticket 0248 ports the fixes, and later tickets the rest.
+The 4G core's EQ work, lists, audio stages, unmount notice and Options are not in the 3G's core yet; later tickets
+port them.
 """
 
 import argparse
@@ -60,6 +61,73 @@ HOOKS = [
 # What the About screen calls a core built without a release's version.
 DEV_VERSION = "dev"
 VERSION_RE = re.compile(r"[0-9A-Za-z.\-]{1,4}")
+
+
+# --- The 4G core's fixes of Apple's bugs, at 2.3's places (ticket 0248) ---
+# Each is a bug ticket 0179 found in 2.3 (docs/research/3g-core-address-map.md) and rainbow-emu showed (core/
+# test_fixes.py). Each entry: image offset, the SHA-256 of the stock bytes it replaces, and the new words. A branch
+# is (mnemonic, target), where the target is an image offset or the name of a routine in hooks.S.
+SHUFFLE_FIXES = [
+    # Bug 3: the album shuffle 0x54240's inner loop, 0x54568 to 0x545d0, swaps work[k] (r4) with work[j], where j
+    # counts from the album's start (r8), so songs move between albums and some play twice while others never
+    # play. The loop's redundant reload of the seed state's address at 0x54584 goes, the words after it move up
+    # one, and the freed word adds the start: work[k] swaps with work[start + j]. The seeding call it carries is
+    # Bug 2's, below. Only the branch at 0x54580 enters the words moved.
+    (0x54580, "af2d9d5aed969ec306a6a5595fd6a860ff161aa0996632d68838381fa082615b", [
+        ("bne", 0x54598),        # the state is seeded: on to the index
+        0xE3A00001,              # mov r0, #1
+        0xE5810008,              # str r0, [r1, #8]: the seeded flag; r1 still holds 0x4205dc
+        ("bl", "shuffle_seed"),  # was bl 0xa06cc
+        0xE59F1170,              # ldr r1, [pc, #0x170]: 0x4205dc, from the literal at 0x54708
+        0xE5810004,              # str r0, [r1, #4]: the state
+        0xE59D0004,              # ldr r0, [sp, #4]: k - start + 1
+        0xE1A01800,              # lsl r1, r0, #16
+        0xE1A01841,              # asr r1, r1, #16
+        0xE59F0160,              # ldr r0, [pc, #0x160]: the state 0x4205e0, from the literal at 0x5470c
+        ("bl", 0xC31B4),         # j in 0 .. k - start
+        0xE0800008,              # add r0, r0, r8: j += start
+    ]),
+    # Bug 2: the three other seeding calls, in Albums' album order (0x54470), Songs (0x54654) and the other shuffle
+    # 0xe1308, which has its own state at 0x4429e0, call shuffle_seed in place of the seed.
+    (0x54470, "f2890b895fb50be0cc8f8175811f78b264311f4b3fada7e858a86af93ad47ab3", [("bl", "shuffle_seed")]),
+    (0x54654, "63e74c682f9d9472fb7e77ee381f63b2bbd9500df9b4729ac0047891c330f8e5", [("bl", "shuffle_seed")]),
+    (0xE1328, "653844f7ecdbd385bc8ff527da3bbeee06f95c0502fb2ac49b358b104227b734", [("bl", "shuffle_seed")]),
+]
+
+# The WAV decoder 0x598c8 computes the bytes left as the data's end minus the position plus one slot (r5), so it
+# stops a slot early and every WAV track loses its last slot. The add becomes `mov r0, r0`: the decoder reads the
+# remainder into its last slot and zero-fills the rest, as it does for any short slot.
+WAV_FIXES = [
+    (0x59908, "5889f68424af12f42bc1285bcd6fc3725fcbb0380bd06adaac76133ab6a55b5f", [
+        0xE1A00000,              # mov r0, r0, was add r0, r0, r5
+    ]),
+]
+
+# The 4G's long audiobook fixes that 2.3 needs (the 4G's ticket 0071): only the version 1 mdhd. The chapter times
+# and the 127-chapter caps are in 2.3's code, but 2.3 shows no MP4 book's chapters, so nothing they change can be
+# seen; the AAC seek's two conversions are in a decoder overlay ticket 0179 did not find, and the cached read's
+# end-of-file path was not found (docs/research/3g-core-address-map.md, "The core's fixes on 2.3").
+AUDIOBOOK_FIXES = [
+    # A version 1 mdhd: the MP4 parser's mdhd case refuses any version but 0, so the book does not open. Its branch
+    # to the refusal at 0x12e634 now goes to ab_mdhd_version, which reads version 1 and refuses the rest.
+    (0x12E5C8, "bdc142555128920a1210c16ea4c520cb1c3aa9b1bdea8c936777c90371ca4de1", [
+        ("bne", "ab_mdhd_version"),
+    ]),
+]
+
+BRANCH_OPCODES = {"b": 0xEA, "bl": 0xEB, "bne": 0x1A}
+
+
+def fix_bytes(site, words, syms):
+    out = b""
+    for i, w in enumerate(words):
+        if isinstance(w, tuple):
+            mnemonic, target = w
+            target = syms[target] if isinstance(target, str) else target
+            w = (BRANCH_OPCODES[mnemonic] << 24) | (branch(site + 4 * i, target, False) & 0xFFFFFF)
+        out += struct.pack("<I", w)
+    return out
+# --- end of the fixes ---
 
 
 def branch(site, target, link):
@@ -123,14 +191,20 @@ def main():
             "data": struct.pack("<I", branch(site, syms[stub], how == "bl")).hex(),
             "expect_sha256": hashlib.sha256(old).hexdigest(),
         })
+    for site, stock_sha256, words in SHUFFLE_FIXES + WAV_FIXES + AUDIOBOOK_FIXES:
+        data = fix_bytes(site, words, syms)
+        if stock is not None and hashlib.sha256(stock[site:site + len(data)]).hexdigest() != stock_sha256:
+            sys.exit(f"the stock binary does not hold the code the fix at {site:#x} replaces")
+        writes.append({"image": "osos", "offset": f"{site:#x}", "data": data.hex(), "expect_sha256": stock_sha256})
 
     patch = {
         "format": 1,
         "name": "RainbOS 3G core",
         "description": "Safe start on Menu and Select, heap report in RainbOS\\heap.txt, the extension loader, which "
                        "loads RainbOS\\ext\\*.rbx and logs to RainbOS\\load.txt, extension strings and menu items, "
-                       "the crash screen, and About's Version row reading "
-                       f"\"RainbOS {a.version}\" (ticket 0247).",
+                       "the crash screen, About's Version row reading "
+                       f"\"RainbOS {a.version}\", two shuffle fixes, a WAV fix that plays each WAV track's last "
+                       "slot, and books with a version 1 mdhd (tickets 0247 and 0248).",
         "stock_sha256": STOCK_SHA256,
         "writes": writes,
     }

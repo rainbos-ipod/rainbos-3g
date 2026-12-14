@@ -366,6 +366,22 @@ How the core reads it on the 3G (V for Apple's code, R for the bits):
 | Mono Audio | if the audio path allows | As Crossfeed. |
 | Quick Scroll | if the touch wheel reports speed | Yes, to the list: 2.3's list wheel handler `0x90fe4` turns movement into rows after the same acceleration, and `0x9106c` holds the rows in r4 (V). Whether the 96-step touch wheel reaches the accelerator's fast range needs a player. |
 
+## The core's fixes on 2.3
+
+Ticket 0248 ported the 4G core's fixes where 2.3 has the bug and rainbow-emu shows it. Marks: V read in the image,
+E seen in rainbow-emu (`--model 3g`, main `fb36df5`), I inferred. `core/test_fixes.py` shows each fix failing on
+stock and working with the core.
+
+| Fix | 2.3 | Result |
+| --- | --- | --- |
+| Shuffle Bug 2 | the seeding calls at `0x54470`, `0x54590` (`0x5458c` after Bug 3's rewrite), `0x54654` and `0xe1328` | Fixed. Each now calls `shuffle_seed`, which makes the seed 1 to `0x40000000` (V, E). The seed `0xa06cc` reads `0xcf005020`, not a timer: `mov r0, #0x5000; add r0, r0, #0xcf000000; ldr r0, [r0, #0x20]` (V). rainbow-emu reads that word as 0, so stock 2.3's Shuffle Songs in the emulator plays every album whole, with every index one past the end (E). What the word holds on a real PP5002 is not known; if it is 0 there too, every stock 3G's shuffle is Bug 2. `0xa06cc` has two other callers, `0xc11c4` and `0xfb5c8`, which keep its value. |
+| Shuffle Bug 3 | the inner loop `0x54568` to `0x545d0` | Fixed. The swap partner is now `start + j` (V); with the hidden mode on and a seed forced through `0xa06d4`, stock moved songs between albums in three seeds of three and lost none, and the core kept every album whole, its songs shuffled (E). |
+| WAV early stop | `0x59908` | Fixed as on the 4G. Each 1-second tone lost its last 1,152 frames on stock; the core plays all of them, sample for sample (E). |
+| Version 1 `mdhd` | `0x12e5c8` | Fixed. 2.3's MP4 parser is 3.1.1's instruction for instruction (V); the read is `0x1314f8`, the refusal `0x12e634` and `0x12e638`, the loop `0x12e69c`. Stock goes back to the main menu on the 4 h book with a version 1 `mdhd`; the core plays it and shows 4:00:00 (E). |
+| Chapter times and the 127-chapter caps | `0x11cfb4`, `0x11cf40`, `0x11cf94`, `0x11cfa0`, `0x11cfdc`, `0x10d908`, `0x12cecc`, `0x12cef0`, `0xec340`, `0xec378` | Recorded, not fixed: the code is there (V) but 2.3 shows no chapters of an MP4 book. On a 4 h book with a QuickTime chapter track of 20 or 200 chapters, Next goes to the next track on stock, as it would with the fixes, and the progress bar has no chapter ticks (E). 2.3's Next (`0xaccc0`) and Previous (`0xbcdd4`) go to a chapter only when the byte at player + 0x16e8 is set, which only the script native `0x6a2a8` sets, and nothing called it while the book played (E). The player's chapter getter `0xec2c0` reads its table from the object at `0x384d04` once + 0x18 is set, after the track has started (E). Which books set chapter mode, perhaps Audible's, needs the start-up script decoded or such a book; a fix would carry over as on the 4G (12 KiB of tables), with nothing in the emulator to show it. |
+| AAC seek positions | not found | Not ported: 2.3's AAC player overlay was not found (0179). |
+| The cached read's end-of-file path | not found | Not ported (0179). |
+
 ## What porting the core to the 3G costs
 
 What is found and what is not, for the core alone (the SDK's 125 symbols are extra, for extensions):

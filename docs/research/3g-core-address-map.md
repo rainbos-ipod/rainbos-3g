@@ -83,7 +83,7 @@ Addresses are `osos` image offsets. "3.1.1" is the address the core or SDK uses 
 | About version: the version text is formatted | `0x766c4` | `0x81a80` | V | structure | `add r5, sp, #0x68` after the call to 0x125b08: the text is at sp + 4 as on 3.1.1, lr spent; displaced word changes |
 | Audio stages: the DSP chain after the EQ | `0x115c1c` | `0x11d278` | V | structure | `asr r0, r6, #0x1f` right after the EQ stage's `blne 0x12fc30`: r7 the slot, r6 its bytes, where 3.1.1 has r6 and r0; whether 2.3's later stage 0x1201f4 changes the slot needs the emulator |
 | Unmount: disk mode is about to unmount | `0xbb804` | `0xc9714` | V | structure | same `mov r4, r0` after the call to the current-volume function in 0xc9708, which then retries while the unmount returns -0x1d |
-| Options: Apple's hold-Select add to On-The-Go | `0xb1cd4` | `0xc0a60` | V | structure | 2.3's add to On-The-Go: the 1,000-song check (`cmp r0, #0x3e8`), On-The-Go at manager + 0x48 and the play order call 0x849a4; its push is {r4, r5, r6, lr} and it reads the browse list from manager + 0x54 itself, so the `b` stub's displaced push and return address change; 0xc0b30 is a second variant that starts from manager + 0x40 |
+| Options: Apple's hold-Select add to On-The-Go | `0xb1cd4` | `0xc0b30` | V, E | structure, native table, emulator | corrected by ticket 0261: every hold of Select in Artists, Albums, Composers and Songs reaches `0xc0b30` through browse member `0xe9` (3.1.1 `0xf0`) and `0xc0ce8` (E). Like 3.1.1's it checks On-The-Go with `0xba364` first, then reads the browse list from manager + 0x40 and the table at + 0x870; its push is {r4-r9, lr}. `0xc0a60`, first taken for it, is 3.1.1's `0xb1c0c` (member `0xea`, 3.1.1 `0xf1`, script `0x770`), which reads the list from manager + 0x54 |
 | Crash: undefined-instruction vector | `0x4` | `0x4` | V | image | `b 0x140`; the vectors sit where 3.1.1's do |
 | Crash: prefetch-abort vector | `0xc` | `0xc` | V | image | `b 0x158` |
 | Crash: data-abort vector | `0x10` | `0x10` | V | image | `b 0x170` |
@@ -160,8 +160,8 @@ Addresses are `osos` image offsets. "3.1.1" is the address the core or SDK uses 
 | BROWSE_VTABLE (list.c) | `0x26294` | `0x2b82c` | V | 14 of 15 matched slots point at matched functions |
 | BROWSE_ROWS_WORD (list.c) | `0x262fc` | `0x2b894` | V | slot + 0x68 as on 3.1.1 |
 | BROWSE_ROWS_STOCK (list.c) | `0x48ffc` | `0x4e160` | V | the word's stock value; it points at the row text method 0x7998c |
-| Global IDs G_CONTROLLER 0x99d, G_LIST 0x99e, G_BROWSE 0x9ad, F_DEFAULT_KEYS 0x79e, F_PUSH 0x74a, F_BACK 0x744; FIRST_EXT_ID 0x1000 |  | not found | none | not checked: needs 2.3's global table read; 2.3's table bounds are the halfwords at 0x1bd908 and 0x1bd90a |
-| Resource IDs: list screens (0x2610, 0x260f, 0x2612, 0x260d), views (0x3302 to 0x3306, 0x336a to 0x336e), Settings menu 0x278d, Settings strings 0x27a1 to 0x283e, FIRST_STRING_ID 0x7a00 |  | not found | none | not checked: needs 2.3's resource tables read; 2.3 has the same resource types and counts close to 3.1.1's (0174) |
+| Global IDs G_CONTROLLER 0x99d, G_LIST 0x99e, G_BROWSE 0x9ad, F_DEFAULT_KEYS 0x79e, F_PUSH 0x74a, F_BACK 0x744; FIRST_EXT_ID 0x1000 |  | `0x8de`, `0x8df`, `0x8eb`, `0x6f9`, `0x6b0`, `0x6aa`; `0x1000` | V, E | ticket 0261, by aligning 2.3's script program with 3.1.1's; see [Lists and Options on 2.3](#lists-and-options-on-23) |
+| Resource IDs: list screens (0x2610, 0x260f, 0x2612, 0x260d), views (0x3302 to 0x3306, 0x336a to 0x336e), Settings menu 0x278d, Settings strings 0x27a1 to 0x283e, FIRST_STRING_ID 0x7a00 |  | screens `0x25da`, `0x25d9`, `0x25dc`, `0x25d7`; counts `0x3304`, `0x3302`, `0x3305`, `0x3306` (as 3.1.1); rows `0x3364`, `0x3362`, `0x3365`, `0x3366`; Settings `0x278d`; `0x7a00` | V, E | tickets 0247, 0250 and 0261; see [Lists and Options on 2.3](#lists-and-options-on-23) |
 | IRAM_601C | `0x4000601c` | not found | none | not checked |
 | FAST_RECORD, the crash record in fast RAM | `0x40015200` | not found | none | not checked: 2.3's start-up table fills 0x40000000 to 0x40001aa0 and 0x4001764c to 0x40017b08; whether codec overlays use the gap needs the emulator |
 | USEC_TIMER | `0x60005010` | `0xcf001110` | R | Rockbox `pp5002.h`; 2.3 loads 0xcf001110 at three places (V that it is used) |
@@ -200,7 +200,7 @@ Addresses are `osos` image offsets. "3.1.1" is the address the core or SDK uses 
 | `apple_title` | `0x1b848` | `0x1fabc` | V | structure, order of the controller's wrappers (ratio 0.99) | same eight words |
 | `apple_clear_key` | `0x1b9e0` | `0x1fc44` | V | structure, wrapper order | calls vtable + 0xf8 where 3.1.1 calls + 0xfc |
 | `apple_on_key` | `0x1b964` | `0x1fbc8` | V | structure, wrapper order | same eight words |
-| `apple_on_enter` | `0x1b924` | `0x1fb88` | I | wrapper order and slot shift | 2.3 has one wrapper fewer here; 0x1fb88 calls vtable + 0x120, which is 3.1.1's + 0x124 if the four-byte shift seen in 0x1f9cc and 0x1fc44 holds |
+| `apple_on_enter` | `0x1b924` | `0x1fb88` | V, E | wrapper order and slot shift; emulator | Artists' action calls it with its on-enter handler, tagged `0x783` (E, ticket 0261) |
 | `apple_on_return` | `0x1ba9c` | `0x1fd00` | V | structure, wrapper order | calls vtable + 0x130 where 3.1.1 calls + 0x138 |
 | `apple_list_header` | `0x1bad8` | `0x1fd3c` | V | structure, wrapper order | same eight words |
 | `apple_artists_count` | `0xe0498` | `0xefdec` | V | structure, call graph, category tag |  |
@@ -280,7 +280,7 @@ Addresses are `osos` image offsets. "3.1.1" is the address the core or SDK uses 
 | `apple_file_tell` | `0x39d90` | `0x40350` | V | structure |  |
 | `apple_text_width` | `0xd82a4` | `0xe7f24` | V | structure, call graph |  |
 | `site_append` | `0x47ea4` | `0x4fb50` | I | structure | 0x4fb50 is apple_add_row's match; 3.1.1's append 0x47ea4 has no clear match (prop suggests 0x506ec) |
-| `apple_hold_add` | `0xb1cd4` | `0xc0a60` | V | structure |  |
+| `apple_hold_add` | `0xb1cd4` | `0xc0b30` | V, E | structure, native table, emulator | corrected by ticket 0261; `0xc0a60` is 3.1.1's `0xb1c0c` |
 | `apple_append` | `0x47ea4` | not found | I | call graph | candidate 0x506ec, not checked |
 | `apple_add_row` | `0x472f0` | `0x4fb50` | V | structure |  |
 | `apple_add_all` | `0x48878` | `0x51250` | V | structure |  |
@@ -502,3 +502,44 @@ and aligning its functions with 3.1.1's by opcode sequence (536 pairs); a pair's
 - **Mono Audio and Crossfeed (ticket 0250).** Ported on the core's new Settings items and audio stages; the DSP
   chain runs on the COP, and 2.3 plays at 24 MHz. Volume Limit and Custom EQ wait for API 1.3's lists, and Gapless
   for its sites. [3g-audio-path.md](3g-audio-path.md) has the measurements and what each needs.
+
+## Lists and Options on 2.3
+
+Ticket 0261 ported the 4G core's `list.c` (API 1.3) and Options (API 1.8). Marks as above; E is rainbow-emu
+`--model 3g` (main `018684e`) on testlib's 20-track disk.
+
+- **Script IDs (V, E).** 2.3's `TCmd` `0x2380` holds 581 functions after a table of 150 constants: the constant count
+  is the halfword at + 6, the function count less one the halfword after the constants, and the code starts after
+  the function offsets, at + `0xb7c`; 2.3's opcode table at image `0x317c50` is 3.1.1's byte for byte. Aligning the
+  functions with 3.1.1's by opcode sequence (298 pairs, from 215 with identical sequences) and reading the operands
+  that line up gives 3.1.1's globals' 2.3 IDs by vote: the controller `0x99d` is `0x8de` (442 votes), the list `0x99e`
+  `0x8df` (123), the browse object `0x9ad` `0x8eb` (114), the default keys `0x79e` `0x6f9` (24), the push `0x74a`
+  `0x6b0` (37), back `0x744` `0x6aa` (54). Member IDs up to on-enter, `0x76`, are 3.1.1's; the ones above it that the
+  lists use are one lower: on-return `0x79` (3.1.1 `0x7a`), the list header `0x89` (`0x8a`), the highlighted row
+  `0xa9` (`0xaa`).
+- **Music's items (V).** Music is Menu `0x25b9`: Playlists `0x758`, Artists `0x781`, Albums `0x77b`, Songs `0x76b`,
+  Genres `0x788`, Composers `0x774`, Audiobooks `0x764`. Their on-enter handlers, which push the list screens: Artists
+  `0x783` (screen `0x25da`), Albums `0x77c` (`0x25d9`), Genres `0x789` (`0x25dc`), Playlists `0x759` (`0x25d7`), each
+  36 below 3.1.1's screen. The title goes in element `0x25e7` (3.1.1 `0x261f`) through scripts `0x6cf` and `0x6d0`,
+  and the header view is `0x25e5` (`0x261d`). Opening Artists calls `0x1fc74`, `0x1fabc`, `0x1fc44`, `0x1fb88` with
+  `0x783`, then `0x1fd00` with `0x6f9`; the handler calls `0x1fbc8` five times and `0x1fd3c` with `0x25e5` (E).
+- **The browse object (V, E).** Its row text word is `0x2b894`, vtable + `0x68`, as on 3.1.1; `0x7998c` answers
+  'Str ' `0x3364` for each of Artists' rows (E). Its + `0x48`, `0x400f0`, is 3.1.1's `0x39b2c`, which tells the list a
+  value changed. Counts are 'VMax' `0x3304`, `0x3302`, `0x3305` and `0x3306`, as on 3.1.1, answered by + `0x50`,
+  `0x7f70c`, from + `0x1304`, + `0x12fc`, + `0x1308` and + `0x130c`: Artists' count `0xefdec` and Albums' `0xefd9c`
+  write the first two and send 'VMax' (V), and `0x7f70c` reads all four (V). The rows are 'Str ' `0x3364` Artists,
+  `0x3362` Albums, `0x3365` Genres and `0x3366` Playlists (V for Artists in the emulator, ticket 0249's label IDs for
+  the rest; the core's suite shows lists on Artists' and Albums').
+- **Objects (E).** The list's current screen view is at + `0x20`, its ID at the view's + `0x1c`; the screen view that
+  `0x66d94` searches for kind `0x1700` is at + `0x24`. The controller's current level is at + `0x104`, as on 3.1.1:
+  the level's + 4 is the level under it and + 8 its on-enter handler (tagged `0x77c` under `0x783` after Artists,
+  All). A native global's object is at + `0x2c` of its slot and a script function's code at + `0x34`, as on 3.1.1.
+- **Select held.** 2.3 has no click wheel driver word; the core reads GPIO A's input bit 1, low while Select is held.
+- **The wheel (E).** After Menu, 2.3 does not move for the first turn of the touch wheel and moves two rows for the
+  second. At rainbow-emu's default of 10 ms a position, a turn of six sometimes moved two rows; the suites turn at
+  30 ms a position.
+- **Options (V, E).** Holding Select on a row runs browse member `0xe9` (3.1.1 `0xf0`), native `0xc0ce8` (table word
+  `0x1bdbac`), which calls `0xc0b30(manager, row)`, row -1 for the chosen artist or album (E). `0xc0b30` is 3.1.1's
+  `0xb1cd4`: On-The-Go's check, the browse list from manager + `0x40` and the table at + `0x870`, the 1,000-song cap,
+  the play order `0x849a4`, then `0x4fb50` or `0x51250`. Member `0xea` (3.1.1 `0xf1`), native `0xc0a34`, calls
+  `0xc0a60`, 3.1.1's `0xb1c0c`, which reads the list from manager + `0x54`; only script `0x770`, in Songs, uses it.

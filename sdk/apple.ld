@@ -32,6 +32,8 @@ apple_title_save            = 0x1fc74; /* 3.1.1 0x1ba10; same eight words */
 apple_title                 = 0x1fabc; /* 3.1.1 0x1b848; same eight words */
 apple_clear_key             = 0x1fc44; /* 3.1.1 0x1b9e0; calls vtable + 0xf8 where 3.1.1 calls + 0xfc */
 apple_on_key                = 0x1fbc8; /* 3.1.1 0x1b964; same eight words */
+apple_on_enter              = 0x1fb88; /* 3.1.1 0x1b924; calls vtable + 0x120 where 3.1.1 calls + 0x124; Artists'
+                                          action calls it with its on-enter handler 0x783 (E, ticket 0261) */
 apple_on_return             = 0x1fd00; /* 3.1.1 0x1ba9c; calls vtable + 0x130 where 3.1.1 calls + 0x138 */
 apple_list_header           = 0x1fd3c; /* 3.1.1 0x1bad8; same eight words */
 apple_artists_count         = 0xefdec; /* 3.1.1 0xe0498 */
@@ -94,7 +96,9 @@ apple_browse_nth            = 0x78d60; /* 3.1.1 0x6e400; reads the order cache a
                                           a halfword at + 0x2e) */
 apple_file_tell             = 0x40350; /* 3.1.1 0x39d90 */
 apple_text_width            = 0xe7f24; /* 3.1.1 0xd82a4 */
-apple_hold_add              = 0xc0a60; /* 3.1.1 0xb1cd4 */
+apple_hold_add              = 0xc0b30; /* 3.1.1 0xb1cd4; browse member 0xe9 (3.1.1 0xf0) through 0xc0ce8, which
+                                          every list's hold of Select calls (E); ticket 0179's 0xc0a60 is 3.1.1's
+                                          0xb1c0c, member 0xea (3.1.1 0xf1), corrected in ticket 0261 */
 apple_add_row               = 0x4fb50; /* 3.1.1 0x472f0 */
 apple_add_all               = 0x51250; /* 3.1.1 0x48878 */
 apple_play_order            = 0x849a4; /* 3.1.1 0x79418; reads the manager's + 0x86c (3.1.1 + 0xa74) and has six orders,

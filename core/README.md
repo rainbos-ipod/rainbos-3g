@@ -2,7 +2,7 @@
 
 The core is the part of RainbOS written into Apple's firmware image, RetailOS 2.3 for the iPod 3G. It is the RainbOS
 4G core's design on a PP5002: it checks for safe start, loads extensions and gives them API 1.1, 1.2's Settings
-items and 1.6's audio stages, answers Apple's lookups for extension strings, values and menu items, writes a heap report, shows About's version, fixes two shuffle bugs,
+items, 1.3's lists, 1.6's audio stages and 1.8's Options, answers Apple's lookups for extension strings, values and menu items, writes a heap report, shows About's version, fixes two shuffle bugs,
 plays WAV tracks to their end, opens audiobooks with a version 1 `mdhd`, and shows a crash screen.
 Every Apple address it uses is in [3g-core-address-map.md](../docs/research/3g-core-address-map.md) (ticket 0179);
 what rainbow-emu showed about them is in that note's "Checked in rainbow-emu" section.
@@ -59,7 +59,7 @@ Each fix's write carries the SHA-256 of the stock bytes it replaces. The 4G's ot
 2.3 has the chapter-time division and the 127-chapter caps in its code, but shows no chapters of an MP4 book, so
 nothing they change can be seen; the AAC seek's conversions and the cached read's end-of-file path were not found
 ([3g-core-address-map.md](../docs/research/3g-core-address-map.md), "The core's fixes on 2.3"). The 4G core's EQ
-work, lists, heap, resources, unmount notice and Options are not here yet. API 1.1 is the 4G's API 1.1: `log`,
+work, heap, resources and unmount notice are not here yet. API 1.1 is the 4G's API 1.1: `log`,
 `register_function`, `patch_word`, `register_string` and `add_menu_item`.
 
 - **Settings items (API 1.2, ticket 0250, `settings.c`).** 2.3's Settings rows are 3.1.1's: word 6 of an item is a
@@ -78,8 +78,28 @@ work, lists, heap, resources, unmount notice and Options are not here yet. API 1
   uncached window, in whole cache lines. [docs/research/3g-audio-path.md](../docs/research/3g-audio-path.md) has the
   measurements.
 
-API 1.6 here does not hold every entry below it: 1.3's lists, 1.4's heap and 1.5's resources are still the weak
-stubs in `stubs.c`, as are 1.7 and 1.8, so an extension that lists the 3G must not call them (sdk/rainbos.h).
+- **Lists (API 1.3, ticket 0261, `list.c`).** The 4G's `list.c` with 2.3's IDs, addresses and offsets: an extension's
+  list shows on one of Apple's browse list screens, Artists `0x25da`, Albums `0x25d9`, Genres `0x25dc` or Playlists
+  `0x25d7`, each with its count field in the browse object (`+ 0x1304`, `+ 0x12fc`, `+ 0x1308`, `+ 0x130c`, 0x208
+  below 3.1.1's) and its row string (`0x3364`, `0x3362`, `0x3365`, `0x3366`, 8 below 3.1.1's). At load the core
+  points the browse object's row text word `0x2b894` at its own method, which answers the open lists' rows and
+  passes the rest to Apple's `0x7998c`. Opening a list sets the next screen's title in element `0x25e7`, the count,
+  and on-enter handler `0x1fb88`; the core's handler pushes the screen with script `0x6b0` and the header view
+  `0x25e5`, and binds Select and Menu to the core's functions, global IDs `0x1040` to `0x1043`, which call the
+  extension. Apple's script globals are 2.3's: the controller `0x8de`, the list `0x8df`, the browse object
+  `0x8eb`, back `0x6aa` and the default keys `0x6f9`; the controller's current level is at `+ 0x104`, as on 3.1.1.
+  Whether Select is still held when a hold opens a list is read from GPIO A, bit 1 low, as safe start reads it.
+  Artists' count, `0xefdec`, closes the lists as Apple's Artists opens (`hook_artists_recount`).
+- **Options (API 1.8, ticket 0261, `list.c`).** `hook_hold` replaces the push of `0xc0b30`, 2.3's add to On-The-Go,
+  which every hold of Select in a browse list reaches through browse member `0xe9` and `0xc0ce8` (E: Artists,
+  Albums, Composers and Songs rows). It opens Options as on the 4G, and cancels Apple's add with a stand-in manager
+  whose On-The-Go at `+ 0x48` is 0, so `0xc0b30` returns -0x29 at once; with no option that applies, Apple's add runs
+  as stock. `0xc0a60`, which ticket 0179 took for the add, is 3.1.1's `0xb1c0c`, member `0xea`, whose only script is
+  2.3's `0x770`; neither core hooks it.
+
+API 1.6 here does not hold every entry below it: 1.4's heap, 1.5's resources and 1.7's unmount notice are still the
+weak stubs in `stubs.c`, so an extension that lists the 3G must not call them (sdk/rainbos.h). 1.8's `add_option`
+works, although it is above 1.6; the map 0170 keeps the declared version at 1.6.
 
 ## What the PP5002 changes
 
@@ -107,20 +127,28 @@ python3 ../rainbos-tools/build_ext.py --model ipod-3g --firmware . --stock $S ex
 python3 core/test_e2e.py
 python3 core/test_crash.py
 python3 core/test_fixes.py
+python3 core/test_lists.py
 ```
 
 `build.py` compiles `core.c`, `crash.c`, `hooks.S` and `crash.S` with the flags and the ARMv4T check in
 rainbos-tools' `toolchain.py`, links them with `ld.lld` at `0x346370`, right after Apple's image, against
 `sdk/apple.ld`, and writes `build/core/rainbos-core.json`, a patch for the installer's `build` command. Each hook
 write carries the SHA-256 of the stock instruction it replaces, and each fix the SHA-256 of the stock bytes it
-rewrites, so the patch holds no Apple bytes. The core is 29,224 bytes, and with its `.bss` and `.noinit` it reaches
-`0x35bfb8`, below Apple's statics at `0x360000`.
+rewrites, so the patch holds no Apple bytes. The core is 33,924 bytes, and with its `.bss` and `.noinit` it reaches
+`0x35d540`, below Apple's statics at `0x360000`.
 
 `area.py` builds a firmware area from Apple's file and patches, as the installer's `build` does for the 4G mono. The
 installer has no 3G model entry yet and its firmware-format crate reads only format version 3 (ticket 0187), so the
 tests build their areas here. 2.3's file is format version 2: an image's data starts at its directory offset with no
 leading block. `osos` grows past the 152 bytes before `aupd`, so `aupd` moves to `0x364400`, the first sector after an
 `osos` of `0x360000` bytes; whether a real 3G's firmware partition reaches that far needs a player.
+
+`test_lists.py` builds [`research/0261-list-test`](../research/0261-list-test/) and checks lists and Options in 5
+emulator runs at once: a list opened from a Music item, a row redrawn, a list over it closed by its choice and by
+Menu, each giving the list under it back with its highlight, Apple's Artists rows after a list used their screen,
+Options from an album row (row -1) and a song row (row 2) and Menu back through it, and, with no option, a hold of
+Select that adds the song to On-The-Go with the same screens as stock 2.3. After Menu, 2.3 does not move for the
+first turn of the wheel and moves two rows for the second (E), so the scripts turn slowly and account for it.
 
 Settings items and audio stages are tested by the extensions that use them: Mono Audio's and Crossfeed's 3G suites
 in rainbos-extensions (`test_mono_audio_3g.py`, `test_crossfeed_3g.py`) build against this repository.

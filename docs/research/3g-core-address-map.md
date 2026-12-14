@@ -209,7 +209,7 @@ Addresses are `osos` image offsets. "3.1.1" is the address the core or SDK uses 
 | `apple_pool_text` | `0x76c90` | `0x820b4` | V | structure, aligned caller | called with the database's artist pool at + 0xdc, as on 3.1.1 |
 | `apple_hold_pools` | `0x98b48` | `0xa5054` | V | structure, 3 aligned callers |  |
 | `apple_release_pools` | `0xdfa74` | `0xef76c` | V | structure, 2 aligned callers |  |
-| `apple_browse_list` | `0x6bdac` | inlined | I | structure | inlined: 2.3's add reads the browse list from manager + 0x54; that this is what 3.1.1's 0x6bdac returns is inferred |
+| `apple_browse_list` | `0x6bdac` | inlined | V | structure | inlined: `0xc0b30` reads the browse list's index at manager + 0x40 and the table at + 0x870, as 3.1.1's `0x6bdac` does from + 0x40 and + 0xa7c; `0xc0a60` reads + 0x54, as 3.1.1's does from + 0x58 when its byte + 0xab5 is set (ticket 0261) |
 | `apple_browse_node` | `0x6e4ac` | not found | I | structure | 2.3 has only 0x78d60; 3.1.1's twin that also counts groups at root + 0x2c has no match, so 0x78d60 likely serves both |
 | `apple_browse_keep` | `0x4e028` | `0x58440` | V | structure, 2 aligned callers |  |
 | `apple_record_artist` | `0x78604` | `0x83d20` | V | structure, call graph | called from the keep test at 0x584ec; reads the pool index at record + 0x24 (3.1.1 + 0x28) |
@@ -279,12 +279,12 @@ Addresses are `osos` image offsets. "3.1.1" is the address the core or SDK uses 
 | `apple_browse_nth` | `0x6e400` | `0x78d60` | V | structure, 4 aligned callers | reads the order cache at list + 0x250 (3.1.1 + 0x264), entries from + 0xc (3.1.1 + 0x10), and the track count as a word at root + 0x2c (3.1.1 a halfword at + 0x2e) |
 | `apple_file_tell` | `0x39d90` | `0x40350` | V | structure |  |
 | `apple_text_width` | `0xd82a4` | `0xe7f24` | V | structure, call graph |  |
-| `site_append` | `0x47ea4` | `0x4fb50` | I | structure | 0x4fb50 is apple_add_row's match; 3.1.1's append 0x47ea4 has no clear match (prop suggests 0x506ec) |
+| `site_append` | `0x47ea4` | `0x506ec` | V, E | structure, call graph | ticket 0261: `0x4fb50` and `0x51250` call it with (entry, list, 0, 0) as 3.1.1's copies call `0x47ea4`; it holds 3.1.1's check and body in one function, `push {r4-fp, lr}`, and reads the position {root, after} with `ldm` as 3.1.1's does. Up Next's hook there puts songs after the playing one (E) |
 | `apple_hold_add` | `0xb1cd4` | `0xc0b30` | V, E | structure, native table, emulator | corrected by ticket 0261; `0xc0a60` is 3.1.1's `0xb1c0c` |
-| `apple_append` | `0x47ea4` | not found | I | call graph | candidate 0x506ec, not checked |
+| `apple_append` | `0x47ea4` | `0x506ec` | V, E | structure, call graph | as `site_append` |
 | `apple_add_row` | `0x472f0` | `0x4fb50` | V | structure |  |
 | `apple_add_all` | `0x48878` | `0x51250` | V | structure |  |
-| `apple_count_all` | `0x4de7c` | not found | none |  | not found |
+| `apple_count_all` | `0x4de7c` | inlined | V | structure | inlined in `0xc0b30`: the browse list's nodes in order `0x29` (`0x78d60`) that `0x58440` keeps, counted between `0xa5054` and `0xef76c` (ticket 0261) |
 | `apple_play_order` | `0x79418` | `0x849a4` | V | structure | reads the manager's + 0x86c (3.1.1 + 0xa74) and has six orders, not seven |
 | `apple_remove` | `0x515e0` | `0x5b2ec` | V | structure |  |
 | `apple_list_build_order` | `0x3a768` | `0x40ef4` | V | structure, 5 aligned callers |  |
@@ -494,10 +494,16 @@ and aligning its functions with 3.1.1's by opcode sequence (536 pairs); a pair's
   step interval, + `0xe0` the start pause, + `0xe4` the step, + `0xe8` the offset, + `0xec` the text width, + `0xf0`
   width and gap, + `0xf4` the gap, + `0x120` the pause byte; its timer `0xe38e8` and step `0xd3190` are above. Long
   Names on 2.3 needs a new design: the highlighted row drawn with a scrolling view by a hook in the renderer.
-- **Up Next (not ported).** It needs API 1.3's lists and 1.8's Options from the core, which the 3G's core does not
-  have (list.c's 3.1.1 screen IDs, the browse object's row method, the button word and the view kinds are not
-  mapped for 2.3), and Apple's append, which is not found (candidate `0x506ec`, I). The audiobooks action global is
-  `0x764` and the hold-Select add `0xc0a60` (V).
+- **Up Next (ticket 0261, V, E).** On the core's lists and Options (see [Lists and Options on
+  2.3](#lists-and-options-on-23)), with Apple's append at `0x506ec` and the hold-Select add at `0xc0b30`, not
+  `0xc0a60`. 2.3's structures, read in the emulator while a song plays from Songs: the manager's playing queue at
+  + `0x44` and On-The-Go at + `0x48`, as on 3.1.1, its database at + `0x868` (3.1.1 + `0xa70`), no filter byte (2.3
+  passes 0); the audio object at the preferences' + 4, with the queue at + `0x2a4` and the playing entry at + `0x2a8`,
+  as on 3.1.1; a list's root at + `0x24`, its order at + `0xa8` and flags at + `0xe4`, as on 3.1.1, and the root's song
+  count a word at + `0x2c` (3.1.1 a halfword at + `0x2e`); an entry's list at + 0, next + 8, previous + `0xc` and
+  track + `0x20`, and a track's title index at + `0x24` into the database's pool at + `0xb0`, all as on 3.1.1. The
+  play orders `0x849a4` gives are 3.1.1's values. The audio object stores a new playing entry at `0xb9440` (3.1.1
+  `0xa9210`) and clears it at `0xb906c` (3.1.1 `0xa9424`).
 
 - **Mono Audio and Crossfeed (ticket 0250).** Ported on the core's new Settings items and audio stages; the DSP
   chain runs on the COP, and 2.3 plays at 24 MHz. Volume Limit and Custom EQ wait for API 1.3's lists, and Gapless

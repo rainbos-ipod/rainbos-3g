@@ -215,3 +215,23 @@ ab_be32:
     mov     pc, lr
 
 @ --- end of long audiobook fix ---
+
+@ The output's audio stages (ticket 0250, audio.c). The DSP chain 0x11d238, on the COP's output worker, has run the
+@ EQ stage on the slot, or skipped it: r7 the slot, r6 its length in bytes. core_audio(slot, bytes) runs the stages
+@ on it in place. The chain pushed lr on entry and pops pc, so lr is free here whether or not the EQ ran.
+    .section .text.hooks, "ax"
+    .global hook_dsp_out
+hook_dsp_out:
+    stmfd   sp!, {r0-r4, r12, lr}
+    mrs     r4, cpsr
+    stmfd   sp!, {r4}
+    mov     r0, r7
+    mov     r1, r6
+    bl      core_audio
+    ldmfd   sp!, {r4}
+    msr     cpsr_f, r4
+    ldmfd   sp!, {r0-r4, r12, lr}
+    .global hook_dsp_out_displaced
+hook_dsp_out_displaced:
+    mov     r0, r6, asr #31
+    mov     pc, lr

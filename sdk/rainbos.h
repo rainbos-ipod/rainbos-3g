@@ -1,16 +1,21 @@
-/* The RainbOS 3G extension interface, API 1.1. An extension includes this header, binds Apple's functions through
+/* The RainbOS 3G extension interface, API 1.6. An extension includes this header, binds Apple's functions through
  * the symbol file apple.ld, and is packed by rainbos-tools' build_ext.py into a container the core loads at boot.
  *
  * The API's versions are the same on every model: 1.1 here is what 1.1 is on the 4G mono. The struct below holds
  * every entry up to 1.8 in the 4G's order, so that the 3G's core can grow them one by one; RAINBOS_API_MINOR says
  * which it provides. An entry above it is a stub in core/stubs.c that fails, so an extension that needs it
- * is not built or offered for the 3G until the core has it. */
+ * is not built or offered for the 3G until the core has it.
+ *
+ * The 3G's core gives 1.2's Settings items and 1.6's audio stages (ticket 0250) before 1.3's lists, 1.4's heap and
+ * 1.5's resources, which are still the stubs, so 1.6 here does not hold every entry below it: an extension that
+ * lists the 3G must not call open_list, redraw_row, close_list, alloc, free or replace_resource until they are
+ * real. Each one that lists the 3G passes its 3G suite, which would show a failing stub. */
 
 #ifndef RAINBOS_H
 #define RAINBOS_H
 
 #define RAINBOS_API_MAJOR 1
-#define RAINBOS_API_MINOR 1
+#define RAINBOS_API_MINOR 6
 
 typedef unsigned int rainbos_u32;
 
@@ -24,6 +29,32 @@ typedef int (*rainbos_function)(rainbos_u32 receiver, rainbos_u32 nargs, rainbos
 /* A setting's value, as the ID of the string to show for it: one of Apple's, such as RAINBOS_STR_ON, or one the
  * extension registered. 0 shows nothing. */
 typedef unsigned (*rainbos_value)(void);
+
+/* Apple's On and Off, translated in every language: the strings 2.3's Clicker and Sound Check rows show (V). */
+#define RAINBOS_STR_ON 0x279d
+#define RAINBOS_STR_OFF 0x279e
+
+/* The value IDs of Apple's Settings items, which add_setting's `after` names. 2.3 has no Audiobooks item. */
+#define RAINBOS_SETTING_SHUFFLE 0x27a9
+#define RAINBOS_SETTING_REPEAT 0x27ad
+#define RAINBOS_SETTING_BACKLIGHT 0x279f
+#define RAINBOS_SETTING_EQ 0x27b1
+#define RAINBOS_SETTING_SOUND_CHECK 0x282e
+#define RAINBOS_SETTING_CONTRAST 0x27a7
+#define RAINBOS_SETTING_CLICKER 0x282d
+
+/* A value ID whose 'BMap' is Apple's arrow and which has no 'Str ', About's: a Settings item with it shows the arrow
+ * and no value, as the rows that open a list do. */
+#define RAINBOS_VALUE_ARROW 0x2579
+
+/* The chip's registers an extension may read, which differ between the PP5020 and the 3G's PP5002. True while the
+ * player runs on external power, when the core writes nothing to the disk and nor should an extension: FireWire
+ * power is GPIO C4 low (R, Rockbox's power-ipod.c). How a 3G on its dock's USB shows is not known. */
+#define RAINBOS_EXTERNAL_POWER() (!(*(volatile unsigned *)0xcf000038 & 0x10))
+/* The microsecond timer. */
+#define RAINBOS_USEC_TIMER (*(volatile unsigned *)0xcf001110)
+
+/* On the 3G the audio stages run on the COP, which runs 2.3's output worker, not the CPU (E, ticket 0250). */
 
 /* Keys, for Apple's key natives in apple.ld: a phase and the code of a click wheel button. Releasing a held button
  * sends RAINBOS_KEY_UP too, after RAINBOS_KEY_HOLD, so a hold handler rebinds the release when it must not act. */

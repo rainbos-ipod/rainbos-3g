@@ -52,6 +52,7 @@ HOOKS = [
     (0x0A1288, 0xE3500006, "hook_lookup", "b"),   # cmp r0, #6: the global lookup's not-found exit
     (0x0808E8, 0xE59D0000, "hook_resource", "bl"),  # ldr r0, [sp]: the resource lookup's exit
     (0x081A80, 0xE28D5068, "hook_about_version", "bl"),  # add r5, sp, #0x68: About's version text is formatted
+    (0x11D278, 0xE1A00FC6, "hook_dsp_out", "bl"),  # asr r0, r6, #31: the DSP chain, after Apple's EQ (ticket 0250)
     # Apple's exception vectors, on both cores (crash.S): each `b` to Apple's handler becomes a `b` to the crash
     # screen's entry.
     (0x000004, 0xEA00004D, "crash_undef", "b"),     # b 0x140: undefined instruction

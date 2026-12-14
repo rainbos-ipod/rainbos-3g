@@ -1,8 +1,8 @@
 # The RainbOS 3G core
 
 The core is the part of RainbOS written into Apple's firmware image, RetailOS 2.3 for the iPod 3G. It is the RainbOS
-4G core's design on a PP5002: it checks for safe start, loads extensions and gives them API 1.1, answers Apple's
-lookups for extension strings and menu items, writes a heap report, shows About's version, fixes two shuffle bugs,
+4G core's design on a PP5002: it checks for safe start, loads extensions and gives them API 1.1, 1.2's Settings
+items and 1.6's audio stages, answers Apple's lookups for extension strings, values and menu items, writes a heap report, shows About's version, fixes two shuffle bugs,
 plays WAV tracks to their end, opens audiobooks with a version 1 `mdhd`, and shows a crash screen.
 Every Apple address it uses is in [3g-core-address-map.md](../docs/research/3g-core-address-map.md) (ticket 0179);
 what rainbow-emu showed about them is in that note's "Checked in rainbow-emu" section.
@@ -59,8 +59,27 @@ Each fix's write carries the SHA-256 of the stock bytes it replaces. The 4G's ot
 2.3 has the chapter-time division and the 127-chapter caps in its code, but shows no chapters of an MP4 book, so
 nothing they change can be seen; the AAC seek's conversions and the cached read's end-of-file path were not found
 ([3g-core-address-map.md](../docs/research/3g-core-address-map.md), "The core's fixes on 2.3"). The 4G core's EQ
-work, lists, audio stages, unmount notice and Options are not here yet. API 1.1 is the 4G's API 1.1: `log`, `register_function`, `patch_word`, `register_string` and
-`add_menu_item`.
+work, lists, heap, resources, unmount notice and Options are not here yet. API 1.1 is the 4G's API 1.1: `log`,
+`register_function`, `patch_word`, `register_string` and `add_menu_item`.
+
+- **Settings items (API 1.2, ticket 0250, `settings.c`).** 2.3's Settings rows are 3.1.1's: word 6 of an item is a
+  value ID, and the row shows the text Apple's resource lookup answers for 'Str ' and that ID, or the arrow when
+  'BMap' answers one (V, E: Shuffle's row looks up 'Str ' `0x27a9`, which a provider answers with "Off", 'Str '
+  `0x27aa`). `register_value` hands out value IDs from `0x7900`; `add_setting` adds a copy of the Settings item
+  (Menu `0x278d`) whose value ID is `after`; the lookup's exit answers a value ID with the text of the string its
+  function names, and then commits the CPU's cache, since the row redraws after its action and an audio stage on
+  the COP may read what the action changed (I: the PP5002's cache needs a player). 2.3's value IDs, On `0x279d`,
+  Off `0x279e` and the arrow, About's `0x2579`, are in `sdk/rainbos.h`.
+- **Audio stages (API 1.6, ticket 0250, `audio.c`).** `hook_dsp_out` replaces `asr r0, r6, #31` at `0x11d278` in the
+  DSP chain `0x11d238`, right after Apple's EQ stage: r7 the slot, r6 its bytes, 1,152 frames for MP3 and WAV and
+  1,024 for AAC (E). 2.3 runs the chain on the COP, not the CPU, from its output worker's call at `0x11d8d8`, with
+  the slot in the uncached window at `0x04000000` (E). After the site 2.3 only sums the slot's words (`0x1201f4`) and
+  may fade it (`0x11a4dc`, `0x11a2f8`). The stage table is written by the CPU and read by the COP, both through the
+  uncached window, in whole cache lines. [docs/research/3g-audio-path.md](../docs/research/3g-audio-path.md) has the
+  measurements.
+
+API 1.6 here does not hold every entry below it: 1.3's lists, 1.4's heap and 1.5's resources are still the weak
+stubs in `stubs.c`, as are 1.7 and 1.8, so an extension that lists the 3G must not call them (sdk/rainbos.h).
 
 ## What the PP5002 changes
 
@@ -102,6 +121,9 @@ installer has no 3G model entry yet and its firmware-format crate reads only for
 tests build their areas here. 2.3's file is format version 2: an image's data starts at its directory offset with no
 leading block. `osos` grows past the 152 bytes before `aupd`, so `aupd` moves to `0x364400`, the first sector after an
 `osos` of `0x360000` bytes; whether a real 3G's firmware partition reaches that far needs a player.
+
+Settings items and audio stages are tested by the extensions that use them: Mono Audio's and Crossfeed's 3G suites
+in rainbos-extensions (`test_mono_audio_3g.py`, `test_crossfeed_3g.py`) build against this repository.
 
 `test_e2e.py` boots areas in `rainbow-emu --model 3g` on 20-track testlib disks: with no extensions, with hello and
 five copies the loader must refuse, with Menu and Select held from reset, with hello chosen from the end of Music,

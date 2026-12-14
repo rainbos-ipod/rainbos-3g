@@ -103,6 +103,8 @@ static const char LOAD_PATH[] = "RainbOS\\load.txt";
 #define ITEM_SIZE 0x24
 #define ITEM_ACTION 3
 #define ITEM_LABEL 5
+/* A Settings item's value ID, whose 'Str ' the row shows on its right, as on 3.1.1 (ticket 0250, V). */
+#define ITEM_VALUE 6
 #define ITEM_LABEL_AGAIN 8
 /* At most 32: edit_menu marks the edits it has applied in one word. */
 #define MAX_ITEM_EDITS 32
@@ -181,7 +183,7 @@ static u32 n_functions;
 static const char *strings[MAX_STRINGS];
 static u32 n_strings;
 static struct {
-    u32 menu, after, action, label;
+    u32 menu, after, action, label, value;
 } item_edits[MAX_ITEM_EDITS];
 static u32 n_item_edits;
 static u32 menu_ids[MAX_EDITED_MENUS];
@@ -558,7 +560,9 @@ static unsigned api_register_string(const char *text)
     return FIRST_STRING_ID + n;
 }
 
-static int add_item(unsigned menu, u32 after, u32 action, unsigned label)
+/* Adds an item to `menu` after the first item whose action word is `after`, or, with a value ID, after the first
+ * whose value ID is `after`, as add_setting does (settings.c). */
+int core_add_item(unsigned menu, u32 after, u32 action, unsigned label, unsigned value)
 {
     u32 n = n_item_edits, slot = 0;
     while (slot < n_menu_ids && menu_ids[slot] != menu)
@@ -576,13 +580,14 @@ static int add_item(unsigned menu, u32 after, u32 action, unsigned label)
     item_edits[n].after = after;
     item_edits[n].action = action;
     item_edits[n].label = label & 0xffff;
+    item_edits[n].value = value & 0xffff;
     n_item_edits = n + 1;
     return 0;
 }
 
 static int api_add_menu_item(unsigned menu, u32 after, u32 action, unsigned label)
 {
-    return add_item(menu, after, action, label);
+    return core_add_item(menu, after, action, label, 0);
 }
 
 /* The entries after 1.1, each in a file of its own; core/stubs.c gives a weak stub for each that fails. */
@@ -708,13 +713,16 @@ static void edit_menu(u32 slot, const u32 *stock)
         memcpy(at, item, ITEM_WORDS * 4);
         at += ITEM_WORDS;
         for (u32 e = 0; e < n_item_edits; e++) {
-            if (item_edits[e].menu != id || item_edits[e].after != item[ITEM_ACTION] || (used >> e & 1))
+            u32 key = item_edits[e].value ? item[ITEM_VALUE] : item[ITEM_ACTION];
+            if (item_edits[e].menu != id || item_edits[e].after != key || (used >> e & 1))
                 continue;
             used |= 1u << e;
             memcpy(at, item, ITEM_WORDS * 4);
             at[ITEM_ACTION] = item_edits[e].action;
             at[ITEM_LABEL] = (++code << 16) | item_edits[e].label;
             at[ITEM_LABEL_AGAIN] = item_edits[e].label;
+            if (item_edits[e].value)
+                at[ITEM_VALUE] = item_edits[e].value;
             at += ITEM_WORDS;
             added++;
         }
@@ -742,6 +750,9 @@ static void edit_menu(u32 slot, const u32 *stock)
     log_text(note);
 }
 
+/* settings.c: answers the 'Str ' of a value ID from register_value. */
+void settings_value(u32 id, u32 *result);
+
 /* Called from hook_resource at the exit of Apple's resource lookup, 0x80890, before it returns *result: 0 if
  * nothing in the chain answered. Answers the strings extensions registered, and swaps in edited menus. Apple looks
  * resources up from early in boot, before the parse driver, and from several tasks; a menu is built with interrupts
@@ -753,6 +764,7 @@ void core_resource(u32 type, u32 id, u32 *result)
         u32 n = id - FIRST_STRING_ID;
         if (!*result && n < *(volatile u32 *)&n_strings)
             *result = (u32)strings[n];
+        settings_value(id, result);
     } else if (type == TYPE_MENU && *result && *(volatile u32 *)&menus_ready) {
         for (u32 slot = 0; slot < n_menu_ids; slot++) {
             if (menu_ids[slot] != id)

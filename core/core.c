@@ -3,6 +3,7 @@
  * docs/research/3g-core-address-map.md; what differs from the 4G's core is in core/README.md. */
 
 #include "rainbos.h"
+#include "list.h"
 
 typedef unsigned int u32;
 typedef unsigned short u16;
@@ -88,6 +89,7 @@ static const char LOAD_PATH[] = "RainbOS\\load.txt";
 /* Extension functions take global IDs from here, above every ID 2.3's menus and lookup ranges use, as on the 4G. */
 #define FIRST_EXT_ID 0x1000
 #define MAX_FUNCTIONS 64
+_Static_assert(LIST_FIRST_ID == FIRST_EXT_ID + MAX_FUNCTIONS, "list IDs follow the extensions'");
 
 /* Resource types as the lookup 0x80890 takes them. */
 #define TYPE_STR 0x53747220u  /* 'Str ' */
@@ -590,18 +592,25 @@ static int api_add_menu_item(unsigned menu, u32 after, u32 action, unsigned labe
     return core_add_item(menu, after, action, label, 0);
 }
 
-/* The entries after 1.1, each in a file of its own; core/stubs.c gives a weak stub for each that fails. */
+/* The entries after 1.1, each in a file of its own; core/stubs.c gives a weak stub for each that fails. Lists and
+ * Options are list.c's (list.h). */
 unsigned api_register_value(rainbos_value value);
 int api_add_setting(unsigned after, u32 action, unsigned label, unsigned value);
-int list_open(const struct rainbos_list *list);
-void list_redraw(unsigned row);
-void list_close(void);
 void *api_alloc(u32 bytes);
 void api_free(void *block);
 int api_replace_resource(u32 type, int id, const void *stock, const void *data);
 int core_add_audio(unsigned order, rainbos_audio stage);
 int api_on_unmount(void (*fn)(void));
-int api_add_option(unsigned order, const struct rainbos_option *option);
+
+/* Options' title is registered with the first option, so that a boot with none registers nothing. */
+static int api_add_option(unsigned order, const struct rainbos_option *option)
+{
+    static unsigned title;
+    if (!title && option && !(title = api_register_string("Options")))
+        return -1;
+    list_options_title(title);
+    return list_add_option(order, option);
+}
 
 static const struct rainbos_api api = {
     RAINBOS_API_MAJOR, RAINBOS_API_MINOR, api_log, api_register_function, api_patch_word,
@@ -791,6 +800,8 @@ u32 core_function_object(u32 id)
     rainbos_function fn;
     if (n < *(volatile u32 *)&n_functions)
         fn = functions[n];
+    else if (id - LIST_FIRST_ID < LIST_FUNCTIONS)
+        fn = list_functions[id - LIST_FIRST_ID];
     else
         return 0;
     return (u32)apple_new_function(0, fn, 0, 0, GLOBAL_SCOPE, RAINBOS_TAG_ID(id));
@@ -1132,6 +1143,7 @@ static void load_extensions(void)
         end_log();
         return;
     }
+    list_install();
     int dir = apple_opendir(apple_current_volume(), EXT_DIR, 0, 0, 0);
     if (dir < 0) {
         put("no ");
@@ -1268,6 +1280,13 @@ void core_about_version(char *text)
     do
         text[i] = row[i];
     while (row[i++]);
+}
+
+/* Apple's Artists count, 0xefdec, as an Artists list opens: no extension list shows from here on. */
+void core_artists_recount(void)
+{
+    init();
+    list_left();
 }
 
 void core_import(void)

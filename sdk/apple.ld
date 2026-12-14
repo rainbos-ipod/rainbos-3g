@@ -32,6 +32,8 @@ apple_title_save            = 0x1fc74; /* 3.1.1 0x1ba10; same eight words */
 apple_title                 = 0x1fabc; /* 3.1.1 0x1b848; same eight words */
 apple_clear_key             = 0x1fc44; /* 3.1.1 0x1b9e0; calls vtable + 0xf8 where 3.1.1 calls + 0xfc */
 apple_on_key                = 0x1fbc8; /* 3.1.1 0x1b964; same eight words */
+apple_on_enter              = 0x1fb88; /* 3.1.1 0x1b924; calls vtable + 0x120 where 3.1.1 calls + 0x124; Artists'
+                                          action calls it with its on-enter handler 0x783 (E, ticket 0261) */
 apple_on_return             = 0x1fd00; /* 3.1.1 0x1ba9c; calls vtable + 0x130 where 3.1.1 calls + 0x138 */
 apple_list_header           = 0x1fd3c; /* 3.1.1 0x1bad8; same eight words */
 apple_artists_count         = 0xefdec; /* 3.1.1 0xe0498 */
@@ -94,7 +96,9 @@ apple_browse_nth            = 0x78d60; /* 3.1.1 0x6e400; reads the order cache a
                                           a halfword at + 0x2e) */
 apple_file_tell             = 0x40350; /* 3.1.1 0x39d90 */
 apple_text_width            = 0xe7f24; /* 3.1.1 0xd82a4 */
-apple_hold_add              = 0xc0a60; /* 3.1.1 0xb1cd4 */
+apple_hold_add              = 0xc0b30; /* 3.1.1 0xb1cd4; browse member 0xe9 (3.1.1 0xf0) through 0xc0ce8, which
+                                          every list's hold of Select calls (E); ticket 0179's 0xc0a60 is 3.1.1's
+                                          0xb1c0c, member 0xea (3.1.1 0xf1), corrected in ticket 0261 */
 apple_add_row               = 0x4fb50; /* 3.1.1 0x472f0 */
 apple_add_all               = 0x51250; /* 3.1.1 0x48878 */
 apple_play_order            = 0x849a4; /* 3.1.1 0x79418; reads the manager's + 0x86c (3.1.1 + 0xa74) and has six orders,
@@ -121,3 +125,27 @@ apple_member_backlight = 0xcb;     /* 3.1.1 0xcd, its member, the backlight togg
 apple_function_quiet   = 0x6b2;    /* 3.1.1 0x74c (1868), (function): runs it with screen animations off */
 apple_function_home    = 0x6a4;    /* 3.1.1 0x73f (1855): unwinds the screen history to the main menu's node, through
                                       the unwind 0xbac80 (3.1.1 0xaad88) */
+
+/* Lists, Options and Up Next, ticket 0261 (docs/research/3g-core-address-map.md, "Lists and Options on 2.3"). Script
+   and resource IDs by aligning 2.3's script program with 3.1.1's, each checked in rainbow-emu. */
+apple_global_controller      = 0x8de;  /* 3.1.1 G[0x99d], the screen controller */
+apple_global_list            = 0x8df;  /* 3.1.1 G[0x99e], the list */
+apple_global_browse          = 0x8eb;  /* 3.1.1 G[0x9ad], the browse object */
+apple_function_default_keys  = 0x6f9;  /* 3.1.1 0x79e: restores Play/Pause's default keys */
+apple_function_push          = 0x6b0;  /* 3.1.1 0x74a: (screen) pushes a screen */
+apple_function_back          = 0x6aa;  /* 3.1.1 0x744: Menu's back */
+apple_function_artists       = 0x781;  /* 3.1.1 0x83a: Music > Artists, the item's action */
+apple_function_audiobooks    = 0x764;  /* 3.1.1 0x812: Music > Audiobooks, the item's action */
+apple_menu_music             = 0x25b9; /* 3.1.1 0x25ee: Menu: Music, seven items ending with Audiobooks */
+apple_view_artists           = 0x25da; /* 3.1.1 0x2610: View: the Artists list screen */
+apple_view_albums            = 0x25d9; /* 3.1.1 0x260f: View: the Albums list screen */
+apple_view_genres            = 0x25dc; /* 3.1.1 0x2612: View: the Genres list screen */
+apple_view_playlists         = 0x25d7; /* 3.1.1 0x260d: View: the Playlists list screen */
+apple_view_list_header       = 0x25e5; /* 3.1.1 0x261d: View: the header above a list */
+apple_view_title             = 0x25e7; /* 3.1.1 0x261f: View: the title element a list screen's title goes in */
+/* Apple's copy of one entry into a list, 3.1.1's 0x47ea4 with its check and body in one function: the same
+   (entry, list, position, 0) -> the copy, or 0, where position 0 is the end or points at {root, after}; 0x4fb50
+   (apple_add_row) and 0x51250 (apple_add_all) call it as 3.1.1's copies call 0x47ea4. */
+site_append                  = 0x506ec; /* 3.1.1 0x47ea4; push {r4-fp, lr}: r0 the entry, r1 the target, r2 the
+                                           position */
+apple_append                 = 0x506ec; /* 3.1.1 0x47ea4 */

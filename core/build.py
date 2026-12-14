@@ -15,8 +15,8 @@ The About screen's Version row reads "RainbOS <version>" in place of Apple's 2.3
 release.py passes the release's version with --version; a developer build without it reads "RainbOS dev". The version is
 part of the core, so cores built with different versions differ.
 
-The 4G core's EQ work, lists, audio stages, unmount notice and Options are not in the 3G's core yet; later tickets
-port them.
+The 4G core's EQ work, heap entries, resources and unmount notice are not in the 3G's core yet; later tickets port
+them.
 """
 
 import argparse
@@ -53,6 +53,8 @@ HOOKS = [
     (0x0808E8, 0xE59D0000, "hook_resource", "bl"),  # ldr r0, [sp]: the resource lookup's exit
     (0x081A80, 0xE28D5068, "hook_about_version", "bl"),  # add r5, sp, #0x68: About's version text is formatted
     (0x11D278, 0xE1A00FC6, "hook_dsp_out", "bl"),  # asr r0, r6, #31: the DSP chain, after Apple's EQ (ticket 0250)
+    (0x0EFDF0, 0xE1A04000, "hook_artists_recount", "bl"),  # mov r4, r0: Artists' count, after its push (0261)
+    (0x0C0B30, 0xE92D43F0, "hook_hold", "b"),  # push {r4-r9, lr}: Apple's hold-Select add, which opens Options (0261)
     # Apple's exception vectors, on both cores (crash.S): each `b` to Apple's handler becomes a `b` to the crash
     # screen's entry.
     (0x000004, 0xEA00004D, "crash_undef", "b"),     # b 0x140: undefined instruction

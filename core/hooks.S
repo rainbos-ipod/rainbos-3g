@@ -35,6 +35,30 @@ HOOK hook_import, core_import, mov r0, r4
 @ a second, in the task that runs the parse driver and most of Apple's file access.
 HOOK hook_event, core_event, ldr r4, [r5, #0x20]
 
+@ Apple's Artists count 0xefdec (3.1.1's 0xe0498), after its push, as Artists opens: the extension list (list.c)
+@ has gone (ticket 0261).
+HOOK hook_artists_recount, core_artists_recount, mov r4, r0
+
+@ Apple's hold-Select add to On-The-Go, 0xc0b30 (3.1.1's 0xb1cd4), at its first instruction, from every browse list
+@ that holds Select through member 0xe9: r0 the manager, r1 the row, or -1 for the chosen album or artist (ticket
+@ 0261, list.c). A `b` replaces the push, since lr still holds the caller's return there. core_hold(&r0) may open
+@ Options and point r0 at a stand-in that makes the add return at once. Then this runs the push and goes on after it.
+    .global hook_hold
+hook_hold:
+    stmfd   sp!, {r0-r4, r12, lr}
+    mrs     r4, cpsr
+    stmfd   sp!, {r4}
+    add     r0, sp, #4
+    bl      core_hold
+    ldmfd   sp!, {r4}
+    msr     cpsr_f, r4
+    ldmfd   sp!, {r0-r4, r12, lr}
+    .global hook_hold_displaced
+hook_hold_displaced:
+    push    {r4, r5, r6, r7, r8, r9, lr}
+    ldr     pc, =0xc0b34
+    .ltorg
+
 @ The resource lookup 0x80890 at its exit, before it loads the result: r5 the type, r6 the ID, and the result at
 @ sp + 0, 0 if nothing in the chain answered. core_resource(type, id, &result) may replace the result. The
 @ function pushed lr on entry and pops pc, so lr is free here.

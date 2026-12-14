@@ -6,10 +6,11 @@
  * which it provides. An entry above it is a stub in core/stubs.c that fails, so an extension that needs it
  * is not built or offered for the 3G until the core has it.
  *
- * The 3G's core gives 1.2's Settings items and 1.6's audio stages (ticket 0250) before 1.3's lists, 1.4's heap and
- * 1.5's resources, which are still the stubs, so 1.6 here does not hold every entry below it: an extension that
- * lists the 3G must not call open_list, redraw_row, close_list, alloc, free or replace_resource until they are
- * real. Each one that lists the 3G passes its 3G suite, which would show a failing stub. */
+ * The 3G's core gives 1.2's Settings items, 1.3's lists, 1.6's audio stages (tickets 0250 and 0261) and 1.8's
+ * Options before 1.4's heap, 1.5's resources and 1.7's unmount notice, which are still the stubs, so 1.6 here does
+ * not hold every entry below it: an extension that lists the 3G must not call alloc, free, replace_resource or
+ * on_unmount until they are real. add_option works, although it is above 1.6. Each extension that lists the 3G
+ * passes its 3G suite, which would show a failing stub. */
 
 #ifndef RAINBOS_H
 #define RAINBOS_H

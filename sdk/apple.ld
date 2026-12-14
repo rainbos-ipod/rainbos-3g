@@ -109,3 +109,15 @@ site_marquee_pause          = 0xe393c; /* 3.1.1 0xd2ad4; 2.3's pause timer 0xe38
                                           4 bytes lower than 3.1.1's (+ 0xec width, + 0x120 pause byte) */
 apple_play_row              = 0xb7468; /* 3.1.1 0xa781c */
 apple_play_seek             = 0xb9aa8; /* 3.1.1 0xa9c14 */
+
+/* Hold Menu, ticket 0249. 2.3's start-up script 0x6e9 binds the hold of Menu, (2, 0x6e), to script 0x78f, as
+   3.1.1's 1928 binds it to 2120; 0x78f's code is 3.1.1's with 2.3's IDs, G[0x8ea].member[0xcb](arg0), then return
+   true. Its code-length half-word and first 14 code bytes are the four words from here. Bytecode, not an
+   instruction, so not a site. The IDs it names, and the two scripts the new code calls, by the alignment of 2.3's
+   script program with 3.1.1's (each script's code is 3.1.1's with 2.3's IDs). */
+apple_script_hold_menu = 0x196e58; /* 3.1.1 0x1bb168 */
+apple_global_hold      = 0x8ea;    /* 3.1.1 G[0x9ac], the hold handler's object */
+apple_member_backlight = 0xcb;     /* 3.1.1 0xcd, its member, the backlight toggle 0x78f runs */
+apple_function_quiet   = 0x6b2;    /* 3.1.1 0x74c (1868), (function): runs it with screen animations off */
+apple_function_home    = 0x6a4;    /* 3.1.1 0x73f (1855): unwinds the screen history to the main menu's node, through
+                                      the unwind 0xbac80 (3.1.1 0xaad88) */
